@@ -24,5 +24,5 @@ void main() {
     await tester.tap(link);
     await tester.pumpAndSettle();
     expect(calls, ['openPrivacyPolicy']);
-  }, variant: TargetPlatformVariant({TargetPlatform.iOS}));
+  }, variant: TargetPlatformVariant({TargetPlatform.iOS, TargetPlatform.android}));
 }

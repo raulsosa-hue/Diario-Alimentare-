@@ -117,7 +117,9 @@ class HomePage extends StatelessWidget {
                         );
                       },
                     ),
-                    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) ...[
+                    if (!kIsWeb &&
+                        (defaultTargetPlatform == TargetPlatform.iOS ||
+                            defaultTargetPlatform == TargetPlatform.android)) ...[
                       const SizedBox(height: 10),
                       TextButton(
                         onPressed: () => _openPrivacyPolicy(context),
