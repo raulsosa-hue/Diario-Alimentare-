@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../repository/diary_repository.dart';
 import '../../utils/diary_formatters.dart';
 import 'diary_compact_event_card.dart';
+import 'weekly_emotions_panel.dart';
 
 class WeekExpansionCard extends StatefulWidget {
   final DiaryWeekGroup group;
@@ -10,6 +11,11 @@ class WeekExpansionCard extends StatefulWidget {
   final bool isSharing;
   final VoidCallback onShare;
   final ValueChanged<DiaryEntry> onEntryTap;
+  final ValueChanged<DiaryEntry>? onEntryDelete;
+  final ValueChanged<DiaryEntry>? onEntryEdit;
+  final DateTime? revealDay;
+  final GlobalKey? focusedCardKey;
+  final bool Function(DiaryEntry)? isFocusedEntry;
 
   const WeekExpansionCard({
     super.key,
@@ -18,6 +24,11 @@ class WeekExpansionCard extends StatefulWidget {
     required this.isSharing,
     required this.onShare,
     required this.onEntryTap,
+    this.onEntryDelete,
+    this.onEntryEdit,
+    this.revealDay,
+    this.focusedCardKey,
+    this.isFocusedEntry,
   });
 
   @override
@@ -26,7 +37,7 @@ class WeekExpansionCard extends StatefulWidget {
 
 class _WeekExpansionCardState extends State<WeekExpansionCard> {
   late bool _expanded;
-  final Set<int> _expandedDays = {};
+  final Set<DateTime> _expandedDays = {};
 
   static const Color _textDark = Color(0xFF22312B);
   static const Color _textMuted = Color(0xFF6A746E);
@@ -45,7 +56,7 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
     _expanded = widget.initiallyExpanded;
 
     if (_expanded && widget.group.days.isNotEmpty) {
-      _expandedDays.add(0);
+      _expandedDays.add(widget.revealDay ?? widget.group.days.first.day);
     }
   }
 
@@ -61,7 +72,7 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
       _expanded = !_expanded;
 
       if (_expanded && _expandedDays.isEmpty && widget.group.days.isNotEmpty) {
-        _expandedDays.add(0);
+        _expandedDays.add(widget.group.days.first.day);
       }
     });
   }
@@ -82,9 +93,9 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
         ),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.055),
-            blurRadius: 26,
-            offset: const Offset(0, 12),
+            color: Colors.black.withValues(alpha: 0.027),
+            blurRadius: 12,
+            offset: const Offset(0, 5),
           ),
         ],
       ),
@@ -148,17 +159,17 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
               curve: Curves.easeOutCubic,
               child: _expanded
                   ? Padding(
-                padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
-                child: Column(
-                  children: [
-                    for (int i = 0; i < widget.group.days.length; i++) ...[
-                      _dayCard(i),
-                      if (i != widget.group.days.length - 1)
-                        const SizedBox(height: 10),
-                    ],
-                  ],
-                ),
-              )
+                      padding: const EdgeInsets.fromLTRB(14, 0, 14, 16),
+                      child: Column(
+                        children: [
+                          WeeklyEmotionsPanel(group: widget.group),
+                          for (int i = 0; i < widget.group.days.length; i++) ...[
+                            _dayCard(i),
+                            if (i != widget.group.days.length - 1) const SizedBox(height: 10),
+                          ],
+                        ],
+                      ),
+                    )
                   : const SizedBox.shrink(),
             ),
           ],
@@ -169,7 +180,7 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
 
   Widget _dayCard(int index) {
     final day = widget.group.days[index];
-    final isOpen = _expandedDays.contains(index);
+    final isOpen = _expandedDays.contains(day.day);
 
     return AnimatedContainer(
       duration: const Duration(milliseconds: 180),
@@ -190,9 +201,9 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
             onTap: () {
               setState(() {
                 if (isOpen) {
-                  _expandedDays.remove(index);
+                  _expandedDays.remove(day.day);
                 } else {
-                  _expandedDays.add(index);
+                  _expandedDays.add(day.day);
                 }
               });
             },
@@ -239,20 +250,23 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
             curve: Curves.easeOutCubic,
             child: isOpen
                 ? Padding(
-              padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-              child: Column(
-                children: [
-                  for (int i = 0; i < day.entries.length; i++) ...[
-                    DiaryCompactEventCard(
-                      entry: day.entries[i],
-                      onTap: () => widget.onEntryTap(day.entries[i]),
+                    padding: const EdgeInsets.fromLTRB(14, 0, 14, 14),
+                    child: Column(
+                      children: [
+                        for (int i = 0; i < day.entries.length; i++) ...[
+                          DiaryCompactEventCard(
+                            entry: day.entries[i],
+                            key: widget.isFocusedEntry?.call(day.entries[i]) == true ? widget.focusedCardKey : null,
+                            highlighted: widget.isFocusedEntry?.call(day.entries[i]) == true,
+                            onTap: () => widget.onEntryTap(day.entries[i]),
+                            onEdit: widget.onEntryEdit == null ? null : () => widget.onEntryEdit!(day.entries[i]),
+                            onDelete: widget.onEntryDelete == null ? null : () => widget.onEntryDelete!(day.entries[i]),
+                          ),
+                          if (i != day.entries.length - 1) const SizedBox(height: 10),
+                        ],
+                      ],
                     ),
-                    if (i != day.entries.length - 1)
-                      const SizedBox(height: 10),
-                  ],
-                ],
-              ),
-            )
+                  )
                 : const SizedBox.shrink(),
           ),
         ],
@@ -285,11 +299,7 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
                     color: _green,
                   ),
                 )
-              : Icon(
-                  icon,
-                  color: _green,
-                  size: 25,
-                ),
+              : Icon(icon, color: _green, size: 25),
         ),
       ),
     );

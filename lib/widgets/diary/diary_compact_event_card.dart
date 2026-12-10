@@ -5,22 +5,27 @@ import '../../models/meal.dart';
 import '../../repository/diary_repository.dart';
 import '../../styles.dart';
 import '../../utils/diary_formatters.dart';
+import 'diary_destructive_action.dart';
+import 'diary_phase_badge.dart';
 
 class DiaryCompactEventCard extends StatelessWidget {
   final DiaryEntry entry;
   final VoidCallback onTap;
+  final VoidCallback? onDelete;
+  final VoidCallback? onEdit;
+  final bool highlighted;
 
   const DiaryCompactEventCard({
     super.key,
     required this.entry,
     required this.onTap,
+    this.onDelete,
+    this.onEdit,
+    this.highlighted = false,
   });
 
   static const Color _mealColor = Color(0xFFF28C28);
   static const Color _exerciseColor = Color(0xFF4F9B65);
-
-  static const Color _beforeColor = Color(0xFFE98926);
-  static const Color _afterColor = Color(0xFF4F9B65);
 
   @override
   Widget build(BuildContext context) {
@@ -34,91 +39,140 @@ class DiaryCompactEventCard extends StatelessWidget {
       child: Material(
         color: Colors.transparent,
         borderRadius: BorderRadius.circular(24),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(24),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.fromLTRB(15, 14, 12, 14),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.96),
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(
-                color: accentColor.withValues(alpha: 0.18),
+        child: Container(
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: highlighted ? const Color(0xFFF4FAF3) : Colors.white.withValues(alpha: 0.96),
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(
+              color: highlighted ? const Color(0xFF81A982) : accentColor.withValues(alpha: 0.11),
+              width: highlighted ? 1.6 : 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.025),
+                blurRadius: 10,
+                offset: const Offset(0, 3),
               ),
-              boxShadow: [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.045),
-                  blurRadius: 18,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Container(
-                      width: 38,
-                      height: 38,
-                      decoration: BoxDecoration(
-                        color: accentColor.withValues(alpha: 0.13),
-                        shape: BoxShape.circle,
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              InkWell(
+                onTap: onTap,
+                borderRadius: BorderRadius.circular(24),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(15, 14, 12, 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 38,
+                            height: 38,
+                            decoration: BoxDecoration(
+                              color: accentColor.withValues(alpha: 0.13),
+                              shape: BoxShape.circle,
+                            ),
+                            child: Icon(
+                              _icon(entry),
+                              color: accentColor,
+                              size: 22,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          _SmallLabelBadge(
+                            label: _entryKind(entry),
+                            color: accentColor,
+                          ),
+                          const Spacer(),
+                          Text(
+                            time,
+                            style: DS.bodyText.copyWith(
+                              color: DS.textPrimary.withValues(alpha: 0.78),
+                              fontSize: 15,
+                              height: 1,
+                              fontWeight: FontWeight.w900,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(
+                            Icons.chevron_right_rounded,
+                            color: accentColor.withValues(alpha: 0.55),
+                            size: 27,
+                          ),
+                        ],
                       ),
-                      child: Icon(
-                        _icon(entry),
-                        color: accentColor,
-                        size: 22,
+                      const SizedBox(height: 10),
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: DS.bodyText.copyWith(
+                          fontWeight: FontWeight.w900,
+                          fontSize: 19,
+                          height: 1.08,
+                          color: DS.textPrimary,
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    _SmallLabelBadge(
-                      label: _entryKind(entry),
-                      color: accentColor,
-                    ),
-                    const Spacer(),
-                    Text(
-                      time,
-                      style: DS.bodyText.copyWith(
-                        color: DS.textPrimary.withValues(alpha: 0.78),
-                        fontSize: 13.5,
-                        height: 1,
-                        fontWeight: FontWeight.w900,
-                      ),
-                    ),
-                    const SizedBox(width: 4),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: accentColor.withValues(alpha: 0.55),
-                      size: 27,
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: DS.bodyText.copyWith(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 18,
-                    height: 1.08,
-                    color: DS.textPrimary,
+                      const SizedBox(height: 12),
+                      for (final line in lines)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 7),
+                          child: _CompactInfoRow(
+                            label: line.label,
+                            value: line.value,
+                            accentColor: _lineColor(line.label, accentColor),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
-                const SizedBox(height: 12),
-                for (final line in lines)
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 7),
-                    child: _CompactInfoRow(
-                      label: line.label,
-                      value: line.value,
-                      accentColor: _lineColor(line.label, accentColor),
-                    ),
+              ),
+              if (onEdit != null || onDelete != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 0, 10, 2),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const Divider(height: 1, color: Color(0xFFE7E6E1)),
+                      OverflowBar(
+                        alignment: onEdit != null && onDelete != null
+                            ? MainAxisAlignment.spaceBetween
+                            : onEdit != null
+                                ? MainAxisAlignment.start
+                                : MainAxisAlignment.end,
+                        children: [
+                          if (onEdit != null)
+                            TextButton.icon(
+                              onPressed: onEdit,
+                              style: TextButton.styleFrom(
+                                foregroundColor: const Color(0xFF315743),
+                              ),
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                              label: const Text('Modifica'),
+                            ),
+                          if (onDelete != null)
+                            TextButton.icon(
+                              onPressed: onDelete,
+                              style: TextButton.styleFrom(
+                                foregroundColor: diaryDestructiveColor.withValues(alpha: 0.82),
+                              ),
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 18,
+                              ),
+                              label: const Text('Elimina'),
+                            ),
+                        ],
+                      ),
+                    ],
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       ),
@@ -128,9 +182,9 @@ class DiaryCompactEventCard extends StatelessWidget {
   static Color _lineColor(String label, Color fallbackColor) {
     switch (label.toUpperCase()) {
       case 'PRIMA':
-        return _beforeColor;
+        return DS.diaryBeforeAccent;
       case 'DOPO':
-        return _afterColor;
+        return DS.diaryAfterAccent;
       case 'CIBO':
       case 'PASTO':
         return _mealColor;
@@ -146,25 +200,16 @@ class _SmallLabelBadge extends StatelessWidget {
   final String label;
   final Color color;
 
-  const _SmallLabelBadge({
-    required this.label,
-    required this.color,
-  });
+  const _SmallLabelBadge({required this.label, required this.color});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: 8,
-        vertical: 4,
-      ),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(
-          color: color.withValues(alpha: 0.26),
-          width: 1,
-        ),
+        border: Border.all(color: color.withValues(alpha: 0.26), width: 1),
       ),
       child: Text(
         label,
@@ -202,32 +247,7 @@ class _CompactInfoRow extends StatelessWidget {
           width: 62,
           child: Align(
             alignment: Alignment.centerLeft,
-            child: Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 7,
-                vertical: 3,
-              ),
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(999),
-                border: Border.all(
-                  color: accentColor.withValues(alpha: 0.24),
-                  width: 1,
-                ),
-              ),
-              child: Text(
-                label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: DS.bodyText.copyWith(
-                  fontSize: 11.2,
-                  height: 1,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.45,
-                  color: accentColor.withValues(alpha: 0.90),
-                ),
-              ),
-            ),
+            child: DiaryPhaseBadge(label: label, accent: accentColor),
           ),
         ),
         Expanded(
@@ -258,7 +278,9 @@ class _CompactLine {
 List<_CompactLine> _summaryLines(DiaryEntry entry) {
   return switch (entry) {
     MealDiaryEntry(meal: final meal) => _mealSummaryLines(meal),
-    ExerciseDiaryEntry(exercise: final exercise) => _exerciseSummaryLines(exercise),
+    ExerciseDiaryEntry(exercise: final exercise) => _exerciseSummaryLines(
+        exercise,
+      ),
   };
 }
 
@@ -278,35 +300,25 @@ List<_CompactLine> _mealSummaryLines(Meal meal) {
 
   final food = cleanDiaryValueOrNull(meal.whatEaten);
   if (food != null) {
-    return [
-      _CompactLine('CIBO', food),
-    ];
+    return [_CompactLine('CIBO', food)];
   }
 
   final location = cleanDiaryValueOrNull(meal.location);
   if (location != null) {
-    return [
-      _CompactLine('DOVE', location),
-    ];
+    return [_CompactLine('DOVE', location)];
   }
 
   final withWhom = cleanDiaryValueOrNull(meal.withWhom);
   if (withWhom != null) {
-    return [
-      _CompactLine('CON CHI', withWhom),
-    ];
+    return [_CompactLine('CON CHI', withWhom)];
   }
 
   final sensations = cleanDiaryValueOrNull(meal.bodySensationsBefore);
   if (sensations != null) {
-    return [
-      _CompactLine('SENSAZIONI', sensations),
-    ];
+    return [_CompactLine('SENSAZIONI', sensations)];
   }
 
-  return const [
-    _CompactLine('EVENTO', 'Pasto registrato'),
-  ];
+  return const [_CompactLine('EVENTO', 'Pasto registrato')];
 }
 
 List<_CompactLine> _exerciseSummaryLines(Exercise exercise) {
@@ -326,37 +338,26 @@ List<_CompactLine> _exerciseSummaryLines(Exercise exercise) {
   final type = cleanDiaryValueOrNull(exercise.exerciseType);
   if (type != null) {
     return [
-      _CompactLine(
-        'ESERCIZIO',
-        '$type · ${exercise.durationMinutes} min',
-      ),
+      _CompactLine('ESERCIZIO', '$type · ${exercise.durationMinutes} min'),
     ];
   }
 
   final intention = cleanDiaryValueOrNull(exercise.intention);
   if (intention != null) {
-    return [
-      _CompactLine('PERCHÉ', intention),
-    ];
+    return [_CompactLine('PERCHÉ', intention)];
   }
 
   final outcome = cleanDiaryValueOrNull(exercise.outcome);
   if (outcome != null) {
-    return [
-      _CompactLine('ESITO', outcome),
-    ];
+    return [_CompactLine('ESITO', outcome)];
   }
 
   final sensations = cleanDiaryValueOrNull(exercise.bodySensationsAfter);
   if (sensations != null) {
-    return [
-      _CompactLine('SENSAZIONI', sensations),
-    ];
+    return [_CompactLine('SENSAZIONI', sensations)];
   }
 
-  return const [
-    _CompactLine('EVENTO', 'Esercizio registrato'),
-  ];
+  return const [_CompactLine('EVENTO', 'Esercizio registrato')];
 }
 
 List<_CompactLine> _beforeAfterPriorityLines({
@@ -421,10 +422,8 @@ String _emotionWithIntensity(String emotion, int? intensity) {
 
 String _title(DiaryEntry entry) {
   return switch (entry) {
-    MealDiaryEntry(meal: final meal) =>
-    cleanDiaryValueOrNull(meal.mealType) ?? 'Pasto',
-    ExerciseDiaryEntry(exercise: final exercise) =>
-    cleanDiaryValueOrNull(exercise.exerciseType) ?? 'Esercizio',
+    MealDiaryEntry(meal: final meal) => cleanDiaryValueOrNull(meal.mealType) ?? 'Pasto',
+    ExerciseDiaryEntry(exercise: final exercise) => cleanDiaryValueOrNull(exercise.exerciseType) ?? 'Esercizio',
   };
 }
 

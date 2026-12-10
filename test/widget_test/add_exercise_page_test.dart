@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mi_ascolto/pages/add_exercise_page.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -12,9 +11,7 @@ void main() {
   });
 
   Widget buildTestPage() {
-    return const MaterialApp(
-      home: AddExercisePage(),
-    );
+    return const MaterialApp(home: AddExercisePage());
   }
 
   Future<void> pumpAddExercisePage(WidgetTester tester) async {
@@ -44,14 +41,14 @@ void main() {
       expect(find.text('Bruciare / Rimediare al cibo'), findsOneWidget);
       expect(find.text('Controllo / Punizione'), findsOneWidget);
 
-      expect(find.text('Intensità emotiva 0–10'), findsOneWidget);
-      expect(find.text('Emozioni'), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.text('Emozione'), findsOneWidget);
       expect(find.text('Pensiero'), findsOneWidget);
     });
 
     testWidgets('permette di scrivere un pensiero nello step Prima', (
-        tester,
-        ) async {
+      tester,
+    ) async {
       await pumpAddExercisePage(tester);
 
       final textFieldFinder = find.byType(TextField);
@@ -65,14 +62,17 @@ void main() {
     });
 
     testWidgets('passando allo step Esercizio mostra scelta esercizio e durata', (
-        tester,
-        ) async {
+      tester,
+    ) async {
       await pumpAddExercisePage(tester);
 
       await tester.tap(find.text('Esercizio'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Registra il tipo di movimento e la durata.'), findsOneWidget);
+      expect(
+        find.text('Che movimento hai fatto e per quanto tempo?'),
+        findsOneWidget,
+      );
 
       expect(find.text('Scegli esercizio'), findsOneWidget);
       expect(find.text('20 min'), findsOneWidget);
@@ -81,7 +81,7 @@ void main() {
         find.text(
           'Scegli sopra il tipo di esercizio svolto e indica per quanto tempo ti sei mosso.',
         ),
-        findsOneWidget,
+        findsNothing,
       );
     });
 
@@ -145,8 +145,8 @@ void main() {
     });
 
     testWidgets('apre il bottom sheet e permette di scegliere un esercizio', (
-        tester,
-        ) async {
+      tester,
+    ) async {
       await pumpAddExercisePage(tester);
 
       await tester.tap(find.text('Esercizio'));
@@ -157,7 +157,9 @@ void main() {
 
       expect(find.text('Tipo di esercizio'), findsOneWidget);
       expect(
-        find.text('Scegli il movimento che descrive meglio quello che hai fatto.'),
+        find.text(
+          'Scegli il movimento che descrive meglio quello che hai fatto.',
+        ),
         findsOneWidget,
       );
 
@@ -174,8 +176,8 @@ void main() {
     });
 
     testWidgets('permette di inserire un esercizio personalizzato', (
-        tester,
-        ) async {
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -214,8 +216,8 @@ void main() {
     });
 
     testWidgets('passando allo step Dopo mostra i campi corretti', (
-        tester,
-        ) async {
+      tester,
+    ) async {
       await pumpAddExercisePage(tester);
 
       await tester.tap(find.text('Dopo'));
@@ -236,14 +238,14 @@ void main() {
       expect(find.text('Corpo'), findsOneWidget);
       expect(find.text('Che sensazioni fisiche noto?'), findsOneWidget);
 
-      expect(find.text('Intensità emotiva 0–10'), findsOneWidget);
-      expect(find.text('Emozioni'), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.text('Emozione'), findsOneWidget);
       expect(find.text('Pensiero'), findsOneWidget);
     });
 
     testWidgets('permette di scrivere corpo e pensiero nello step Dopo', (
-        tester,
-        ) async {
+      tester,
+    ) async {
       await pumpAddExercisePage(tester);
 
       await tester.tap(find.text('Dopo'));

@@ -5,6 +5,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'package:mi_ascolto/data/database_helper.dart';
 import 'package:mi_ascolto/models/exercise.dart';
 import 'package:mi_ascolto/models/meal.dart';
+import 'package:mi_ascolto/repository/diary_repository.dart';
 
 void main() {
   late DatabaseHelper dbHelper;
@@ -71,6 +72,27 @@ void main() {
 
   setUp(() async {
     await clearDatabase();
+  });
+
+  test('elimina una sola voce anche con ID identici nelle due tabelle', () async {
+    final db = await dbHelper.database;
+    await db.insert('meals', {...sampleMeal().toMap(), 'id': 42});
+    await db.insert('exercises', {...sampleExercise().toMap(), 'id': 42});
+    await db.insert('meals', {...sampleMeal(mealType: 'Cena').toMap(), 'id': 43});
+    await db.insert('exercises', {...sampleExercise().toMap(), 'id': 43});
+    final repository = DiaryRepository();
+
+    final exercise = (await dbHelper.getAllExercises()).firstWhere((e) => e.id == 42);
+    expect(await repository.deleteEntry(ExerciseDiaryEntry(exercise)), isTrue);
+    expect((await dbHelper.getAllExercises()).single.id, 43);
+    expect((await dbHelper.getAllMeals()).map((entry) => entry.id), unorderedEquals([42, 43]));
+
+    final meal = (await dbHelper.getAllMeals()).firstWhere((m) => m.id == 42);
+    expect(await repository.deleteEntry(MealDiaryEntry(meal)), isTrue);
+    expect(await repository.deleteEntry(MealDiaryEntry(meal)), isFalse);
+    expect((await dbHelper.getAllMeals()).single.id, 43);
+    expect((await dbHelper.getAllExercises()).single.id, 43);
+    expect(await repository.deleteEntry(MealDiaryEntry(sampleMeal())), isFalse);
   });
 
   group('DatabaseHelper - meals', () {

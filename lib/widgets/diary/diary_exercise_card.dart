@@ -16,26 +16,26 @@ class DiaryExerciseCard extends StatelessWidget {
       sectionBarColor: DS.diaryExerciseSectionBar,
       headerDateTime: formatDiaryCardDateTime(exercise.dateTime),
       typeLabel: exercise.exerciseType ?? 'N/D',
-      bodyFields: [
-        diaryFieldRow('Durata', '${exercise.durationMinutes} min'),
-      ],
+      bodyFields: [diaryFieldRow('Durata', '${exercise.durationMinutes} min')],
       primaFields: [
         diaryFieldRow('Perché', exercise.intention),
         diaryFieldRow('Emozione', exercise.emotionBefore),
-        diaryFieldRow(
-          'Intensità emotiva',
-          '${exercise.emotionalIntensityBefore}/10',
-        ),
+        if (exercise.emotionalIntensityBefore > 0)
+          diaryFieldRow(
+            'Intensità emotiva',
+            '${exercise.emotionalIntensityBefore}/10',
+          ),
         diaryFieldRow('Pensiero', exercise.thoughtBefore),
       ],
       dopoFields: [
         diaryFieldRow('Esito', exercise.outcome),
         diaryFieldRow('Sensazioni', exercise.bodySensationsAfter),
         diaryFieldRow('Emozione', exercise.emotionAfter),
-        diaryFieldRow(
-          'Intensità emotiva',
-          '${exercise.emotionalIntensityAfter}/10',
-        ),
+        if (exercise.emotionalIntensityAfter > 0)
+          diaryFieldRow(
+            'Intensità emotiva',
+            '${exercise.emotionalIntensityAfter}/10',
+          ),
         diaryFieldRow('Pensiero', exercise.thoughtAfter),
       ],
     );

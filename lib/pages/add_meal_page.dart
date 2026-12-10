@@ -8,11 +8,15 @@ import '../models/emotions.dart';
 import '../models/meal.dart';
 import '../models/mindfulness_suggestions.dart';
 import '../utils/diary_formatters.dart';
+import '../utils/diary_edit_values.dart';
 import '../widgets/common_buttons.dart';
 import '../widgets/diary/diary_form_common.dart';
 
 class AddMealPage extends StatefulWidget {
-  const AddMealPage({super.key});
+  const AddMealPage({super.key, this.editing, this.updateEntry});
+
+  final Meal? editing;
+  final Future<bool> Function(Meal)? updateEntry;
 
   @override
   State<AddMealPage> createState() => _AddMealPageState();
@@ -42,6 +46,7 @@ class _AddMealPageState extends State<AddMealPage> {
   final TextEditingController _thoughtAfterCtrl = TextEditingController();
 
   bool _showTimeErrors = false;
+  bool _saving = false;
   int _currentStep = 0;
 
   late String _suggestionBeforeMeal;
@@ -78,7 +83,32 @@ class _AddMealPageState extends State<AddMealPage> {
     _suggestionBeforeMeal = pickSuggestion(MindfulnessMoment.beforeMeal);
     _suggestionAfterMeal = pickSuggestion(MindfulnessMoment.afterMeal);
 
-    _loadDraft();
+    final original = widget.editing;
+    if (original == null) {
+      _loadDraft();
+    } else {
+      _dateTime = original.dateTime;
+      _mealType = original.mealType;
+      _whereCtrl.text = original.location ?? '';
+      _withWhoCtrl.text = original.withWhom ?? '';
+      _bodyBeforeCtrl.text = original.bodySensationsBefore ?? '';
+      _emotionsBefore = emotionLabelForEdit(original.emotionBefore);
+      _intensityBefore = original.emotionalIntensityBefore
+          .clamp(0, 10)
+          .toDouble();
+      _thoughtBeforeCtrl.text = original.thoughtBefore ?? '';
+      _startTime =
+          diaryEditTime(original.startTime) ??
+          TimeOfDay.fromDateTime(original.dateTime);
+      _endTime = diaryEditTime(original.endTime);
+      _whatEatCtrl.text = original.whatEaten ?? '';
+      _bodyAfterCtrl.text = original.bodySensationsAfter ?? '';
+      _emotionsAfter = emotionLabelForEdit(original.emotionAfter);
+      _intensityAfter = original.emotionalIntensityAfter
+          .clamp(0, 10)
+          .toDouble();
+      _thoughtAfterCtrl.text = original.thoughtAfter ?? '';
+    }
   }
 
   @override
@@ -112,8 +142,7 @@ class _AddMealPageState extends State<AddMealPage> {
           _dateTime = DateTime.fromMillisecondsSinceEpoch(dateMillis.toInt());
         }
 
-        final savedMealType =
-        EntryDraftTools.readString(decoded, 'mealType');
+        final savedMealType = EntryDraftTools.readString(decoded, 'mealType');
 
         if (savedMealType != null && kMealTypes.contains(savedMealType)) {
           _mealType = savedMealType;
@@ -133,15 +162,14 @@ class _AddMealPageState extends State<AddMealPage> {
           max: 10,
         );
 
-        _emotionsBefore =
-            EntryDraftTools.readString(decoded, 'emotionsBefore');
+        _emotionsBefore = EntryDraftTools.readString(decoded, 'emotionsBefore');
 
         _thoughtBeforeCtrl.text =
             EntryDraftTools.readString(decoded, 'thoughtBefore') ?? '';
 
         _startTime =
             EntryDraftTools.minutesToTime(decoded['startTimeMinutes']) ??
-                _startTime;
+            _startTime;
 
         _endTime = EntryDraftTools.minutesToTime(decoded['endTimeMinutes']);
 
@@ -226,7 +254,11 @@ class _AddMealPageState extends State<AddMealPage> {
 
     if (!mounted || picked == null) return;
 
-    setState(() => _dateTime = picked);
+    setState(() {
+      _dateTime = picked;
+      _startTime = TimeOfDay.fromDateTime(picked);
+      _showTimeErrors = false;
+    });
   }
 
   Future<void> _pickStartTime() async {
@@ -239,6 +271,7 @@ class _AddMealPageState extends State<AddMealPage> {
 
     setState(() {
       _startTime = t;
+      _dateTime = dateWithDiaryTime(_dateTime, t);
       _showTimeErrors = false;
     });
   }
@@ -274,7 +307,8 @@ class _AddMealPageState extends State<AddMealPage> {
   }
 
   Future<void> _save() async {
-    if (_startTime == null || _endTime == null) {
+    if (_saving) return;
+    if (_startTime == null) {
       setState(() {
         _currentStep = 1;
         _showTimeErrors = true;
@@ -282,7 +316,7 @@ class _AddMealPageState extends State<AddMealPage> {
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Inserisci ora di inizio e fine del pasto'),
+          content: Text('Inserisci l’ora di inizio del pasto'),
           behavior: SnackBarBehavior.floating,
         ),
       );
@@ -296,27 +330,90 @@ class _AddMealPageState extends State<AddMealPage> {
       location: nullIfEmpty(_whereCtrl),
       withWhom: nullIfEmpty(_withWhoCtrl),
       bodySensationsBefore: nullIfEmpty(_bodyBeforeCtrl),
-      emotionalIntensityBefore: _intensityBefore.round(),
+      emotionalIntensityBefore: _emotionsBefore == null
+          ? 0
+          : _intensityBefore.round(),
       emotionBefore: buildEmotionStorageValue(_emotionsBefore),
       thoughtBefore: nullIfEmpty(_thoughtBeforeCtrl),
       startTime: formatTimeOfDay(_startTime),
-      endTime: formatTimeOfDay(_endTime),
+      endTime: _endTime == null ? '' : formatTimeOfDay(_endTime),
       whatEaten: nullIfEmpty(_whatEatCtrl),
       bodySensationsAfter: nullIfEmpty(_bodyAfterCtrl),
-      emotionalIntensityAfter: _intensityAfter.round(),
+      emotionalIntensityAfter: _emotionsAfter == null
+          ? 0
+          : _intensityAfter.round(),
       emotionAfter: buildEmotionStorageValue(_emotionsAfter),
       thoughtAfter: nullIfEmpty(_thoughtAfterCtrl),
     );
 
+    setState(() => _saving = true);
     try {
-      await DatabaseHelper.instance.insertMeal(meal);
-      await _clearDraft();
+      final original = widget.editing;
+      if (original == null) {
+        await DatabaseHelper.instance.insertMeal(meal);
+        await _clearDraft();
+      } else {
+        final updated = original.copyWith(
+          dateTime: _dateTime,
+          mealType: _mealType,
+          location: diaryEditText(_whereCtrl, original.location),
+          withWhom: diaryEditText(_withWhoCtrl, original.withWhom),
+          bodySensationsBefore: diaryEditText(
+            _bodyBeforeCtrl,
+            original.bodySensationsBefore,
+          ),
+          emotionBefore: diaryEditEmotion(
+            _emotionsBefore,
+            original.emotionBefore,
+          ),
+          emotionalIntensityBefore: diaryEditIntensity(
+            _emotionsBefore,
+            _intensityBefore,
+            original.emotionBefore,
+            original.emotionalIntensityBefore,
+          ),
+          thoughtBefore: diaryEditText(
+            _thoughtBeforeCtrl,
+            original.thoughtBefore,
+          ),
+          startTime:
+              _startTime ==
+                  (diaryEditTime(original.startTime) ??
+                      TimeOfDay.fromDateTime(original.dateTime))
+              ? original.startTime
+              : meal.startTime,
+          endTime: _endTime == diaryEditTime(original.endTime)
+              ? original.endTime
+              : meal.endTime,
+          whatEaten: diaryEditText(_whatEatCtrl, original.whatEaten),
+          bodySensationsAfter: diaryEditText(
+            _bodyAfterCtrl,
+            original.bodySensationsAfter,
+          ),
+          emotionAfter: diaryEditEmotion(_emotionsAfter, original.emotionAfter),
+          emotionalIntensityAfter: diaryEditIntensity(
+            _emotionsAfter,
+            _intensityAfter,
+            original.emotionAfter,
+            original.emotionalIntensityAfter,
+          ),
+          thoughtAfter: diaryEditText(_thoughtAfterCtrl, original.thoughtAfter),
+        );
+        final saved = widget.updateEntry != null
+            ? await widget.updateEntry!(updated)
+            : await DatabaseHelper.instance.updateMeal(updated) == 1;
+        if (!saved) throw StateError('Pasto non aggiornato');
+      }
     } catch (e) {
-      if (mounted) showSaveError(context, e);
+      if (mounted) {
+        setState(() => _saving = false);
+        showSaveError(context, e);
+      }
       return;
     }
 
-    if (mounted) Navigator.of(context).pop();
+    if (mounted)
+      Navigator.of(context).pop(widget.editing == null ? null : true);
   }
 
   Future<void> _openEmotionSheet({
@@ -348,9 +445,7 @@ class _AddMealPageState extends State<AddMealPage> {
             padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
             decoration: const BoxDecoration(
               color: Color(0xFFFFFCF7),
-              borderRadius: BorderRadius.vertical(
-                top: Radius.circular(30),
-              ),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -584,19 +679,24 @@ class _AddMealPageState extends State<AddMealPage> {
             onTap: () => _openEmotionSheet(
               title: 'Emozioni prima',
               selected: _emotionsBefore,
-              onChanged: (v) => setState(() => _emotionsBefore = v),
+              onChanged: (v) => setState(() {
+                if (_emotionsBefore != v) _intensityBefore = 0;
+                _emotionsBefore = v;
+              }),
             ),
           ),
 
-          const SizedBox(height: 18),
+          if (_emotionsBefore != null) ...[
+            const SizedBox(height: 18),
 
-          EntrySliderCard(
-            label: 'Quanto è forte quest\u2019emozione',
-            value: _intensityBefore,
-            accentColor: _stepAccent,
-            textDark: EntryFormColors.textDark,
-            onChanged: (v) => setState(() => _intensityBefore = v),
-          ),
+            EntrySliderCard(
+              label: 'Quanto è forte quest\u2019emozione',
+              value: _intensityBefore,
+              accentColor: _stepAccent,
+              textDark: EntryFormColors.textDark,
+              onChanged: (v) => setState(() => _intensityBefore = v),
+            ),
+          ],
 
           const SizedBox(height: 18),
 
@@ -642,14 +742,21 @@ class _AddMealPageState extends State<AddMealPage> {
               const SizedBox(width: 10),
               Expanded(
                 child: EntryTimeBox(
-                  title: 'Fine',
+                  title: 'Fine (facoltativa)',
                   value: formatTimeOfDay(_endTime),
-                  hasError: _showTimeErrors && _endTime == null,
                   onTap: _pickEndTime,
                 ),
               ),
             ],
           ),
+          if (_endTime != null)
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: TextButton(
+                onPressed: () => setState(() => _endTime = null),
+                child: const Text('Rimuovi ora di fine'),
+              ),
+            ),
           const SizedBox(height: 18),
           const EntrySmallLabel('Cosa mangio'),
           const SizedBox(height: 10),
@@ -701,19 +808,24 @@ class _AddMealPageState extends State<AddMealPage> {
             onTap: () => _openEmotionSheet(
               title: 'Emozioni dopo',
               selected: _emotionsAfter,
-              onChanged: (v) => setState(() => _emotionsAfter = v),
+              onChanged: (v) => setState(() {
+                if (_emotionsAfter != v) _intensityAfter = 0;
+                _emotionsAfter = v;
+              }),
             ),
           ),
 
-          const SizedBox(height: 18),
+          if (_emotionsAfter != null) ...[
+            const SizedBox(height: 18),
 
-          EntrySliderCard(
-            label: 'Quanto è forte quest\u2019emozione',
-            value: _intensityAfter,
-            accentColor: _stepAccent,
-            textDark: EntryFormColors.textDark,
-            onChanged: (v) => setState(() => _intensityAfter = v),
-          ),
+            EntrySliderCard(
+              label: 'Quanto è forte quest\u2019emozione',
+              value: _intensityAfter,
+              accentColor: _stepAccent,
+              textDark: EntryFormColors.textDark,
+              onChanged: (v) => setState(() => _intensityAfter = v),
+            ),
+          ],
 
           const SizedBox(height: 18),
 
@@ -730,8 +842,6 @@ class _AddMealPageState extends State<AddMealPage> {
       ),
     );
   }
-
-
 
   @override
   Widget build(BuildContext context) {
@@ -771,7 +881,9 @@ class _AddMealPageState extends State<AddMealPage> {
                   child: Column(
                     children: [
                       EntryFormHeader(
-                        title: 'Nuovo pasto principale',
+                        title: widget.editing == null
+                            ? 'Nuovo pasto principale'
+                            : 'Modifica pasto',
                         subtitle: 'Prenditi un momento per ascoltarti',
                         accentColor: _stepAccent,
                         titleFontSize: 25,
@@ -840,7 +952,10 @@ class _AddMealPageState extends State<AddMealPage> {
         isLastStep: _currentStep == 2,
         onBack: _previousStep,
         onNext: _nextStep,
+        onCommitEdit: widget.editing == null ? null : _save,
+        isSaving: _saving,
         onSaveDraft: _saveDraftAndExit,
+        onDiscardDraft: () => EntryDraftTools.discard(context, _draftKey),
       ),
     );
   }

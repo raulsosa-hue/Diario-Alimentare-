@@ -1,6 +1,8 @@
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../utils/initial_capital_formatter.dart';
+import '../utils/diary_edit_values.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database_helper.dart';
@@ -12,10 +14,13 @@ import '../widgets/common_buttons.dart';
 import '../widgets/diary/diary_form_common.dart';
 import '../widgets/exercise/exercise_choice_tile.dart';
 import '../widgets/exercise/exercise_duration_button.dart';
-import '../widgets/exercise/exercise_info_box.dart';
+import '../utils/diary_formatters.dart' show formatPrettyDate;
 
 class AddExercisePage extends StatefulWidget {
-  const AddExercisePage({super.key});
+  const AddExercisePage({super.key, this.editing, this.updateEntry});
+
+  final Exercise? editing;
+  final Future<bool> Function(Exercise)? updateEntry;
 
   @override
   State<AddExercisePage> createState() => _AddExercisePageState();
@@ -70,6 +75,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
   final TextEditingController _thoughtAfterCtrl = TextEditingController();
 
   int _currentStep = 0;
+  bool _saving = false;
 
   late String _suggestionBeforeExercise;
   late String _suggestionAfterExercise;
@@ -89,9 +95,42 @@ class _AddExercisePageState extends State<AddExercisePage> {
   @override
   void initState() {
     super.initState();
-    _suggestionBeforeExercise = pickSuggestion(MindfulnessMoment.beforeExercise);
+    _suggestionBeforeExercise = pickSuggestion(
+      MindfulnessMoment.beforeExercise,
+    );
     _suggestionAfterExercise = pickSuggestion(MindfulnessMoment.afterExercise);
-    _loadDraft();
+    final original = widget.editing;
+    if (original == null) {
+      _loadDraft();
+    } else {
+      _dateTime = original.dateTime;
+      _selectedExerciseType = diaryOptionLabel(
+        original.exerciseType,
+        _exerciseTypes,
+      );
+      _isOtherExerciseSelected =
+          _selectedExerciseType == null &&
+          (original.exerciseType?.isNotEmpty ?? false);
+      if (_isOtherExerciseSelected)
+        _otherExerciseCtrl.text = original.exerciseType!;
+      _durationMinutes = original.durationMinutes;
+      _selectedIntention = diaryOptionLabel(
+        original.intention,
+        _intentionOptions,
+      );
+      _selectedOutcome = diaryOptionLabel(original.outcome, _outcomeOptions);
+      _emotionsBefore = emotionLabelForEdit(original.emotionBefore);
+      _intensityBefore = original.emotionalIntensityBefore
+          .clamp(0, 10)
+          .toDouble();
+      _thoughtBeforeCtrl.text = original.thoughtBefore ?? '';
+      _emotionsAfter = emotionLabelForEdit(original.emotionAfter);
+      _intensityAfter = original.emotionalIntensityAfter
+          .clamp(0, 10)
+          .toDouble();
+      _bodyAfterCtrl.text = original.bodySensationsAfter ?? '';
+      _thoughtAfterCtrl.text = original.thoughtAfter ?? '';
+    }
   }
 
   @override
@@ -122,11 +161,12 @@ class _AddExercisePageState extends State<AddExercisePage> {
           _dateTime = DateTime.fromMillisecondsSinceEpoch(dateMillis.toInt());
         }
 
-        _selectedExerciseType =
-            EntryDraftTools.readString(decoded, 'selectedExerciseType');
+        _selectedExerciseType = EntryDraftTools.readString(
+          decoded,
+          'selectedExerciseType',
+        );
 
-        _isOtherExerciseSelected =
-            decoded['isOtherExerciseSelected'] == true;
+        _isOtherExerciseSelected = decoded['isOtherExerciseSelected'] == true;
 
         _otherExerciseCtrl.text =
             EntryDraftTools.readString(decoded, 'otherExercise') ?? '';
@@ -143,8 +183,10 @@ class _AddExercisePageState extends State<AddExercisePage> {
           max: 300,
         );
 
-        _selectedIntention =
-            EntryDraftTools.readString(decoded, 'selectedIntention');
+        _selectedIntention = EntryDraftTools.readString(
+          decoded,
+          'selectedIntention',
+        );
 
         _intensityBefore = EntryDraftTools.readDouble(
           decoded,
@@ -154,14 +196,15 @@ class _AddExercisePageState extends State<AddExercisePage> {
           max: 10,
         );
 
-        _emotionsBefore =
-            EntryDraftTools.readString(decoded, 'emotionsBefore');
+        _emotionsBefore = EntryDraftTools.readString(decoded, 'emotionsBefore');
 
         _thoughtBeforeCtrl.text =
             EntryDraftTools.readString(decoded, 'thoughtBefore') ?? '';
 
-        _selectedOutcome =
-            EntryDraftTools.readString(decoded, 'selectedOutcome');
+        _selectedOutcome = EntryDraftTools.readString(
+          decoded,
+          'selectedOutcome',
+        );
 
         _bodyAfterCtrl.text =
             EntryDraftTools.readString(decoded, 'bodyAfter') ?? '';
@@ -278,6 +321,8 @@ class _AddExercisePageState extends State<AddExercisePage> {
             ),
           ),
           content: TextField(
+            textCapitalization: TextCapitalization.sentences,
+            inputFormatters: const [InitialCapitalFormatter()],
             controller: controller,
             autofocus: true,
             decoration: InputDecoration(
@@ -348,9 +393,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
               padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
               decoration: const BoxDecoration(
                 color: Color(0xFFFFFCF7),
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(30),
-                ),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(30)),
               ),
               child: ListView(
                 controller: scrollController,
@@ -406,7 +449,8 @@ class _AddExercisePageState extends State<AddExercisePage> {
                   ),
                   const SizedBox(height: 18),
                   ..._exerciseTypes.map((ex) {
-                    final selected = !_isOtherExerciseSelected &&
+                    final selected =
+                        !_isOtherExerciseSelected &&
                         _selectedExerciseType == ex.label;
 
                     return Padding(
@@ -478,10 +522,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
                         _addOtherExerciseDialog();
                       });
                     },
-                    icon: Icon(
-                      Icons.add_rounded,
-                      color: _stepAccent,
-                    ),
+                    icon: Icon(Icons.add_rounded, color: _stepAccent),
                     label: const Text('Altro esercizio'),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: EntryFormColors.textDark,
@@ -526,10 +567,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
     );
   }
 
-  String? _buildLabeledEmojiValue(
-      String? label,
-      List<LabeledEmoji> options,
-      ) {
+  String? _buildLabeledEmojiValue(String? label, List<LabeledEmoji> options) {
     if (label == null) return null;
 
     final matches = options.where((e) => e.label == label);
@@ -552,32 +590,100 @@ class _AddExercisePageState extends State<AddExercisePage> {
   }
 
   Future<void> _save() async {
+    if (_saving) return;
     final exercise = Exercise(
       dateTime: _dateTime,
       exerciseType: _buildExerciseTypeValue(),
       durationMinutes: _durationMinutes,
       intention: _buildLabeledEmojiValue(_selectedIntention, _intentionOptions),
-      emotionalIntensityBefore: _intensityBefore.round(),
+      emotionalIntensityBefore: _emotionsBefore == null
+          ? 0
+          : _intensityBefore.round(),
       emotionBefore: buildEmotionStorageValue(_emotionsBefore),
       thoughtBefore: nullIfEmpty(_thoughtBeforeCtrl),
       outcome: _buildLabeledEmojiValue(_selectedOutcome, _outcomeOptions),
       bodySensationsAfter: nullIfEmpty(_bodyAfterCtrl),
-      emotionalIntensityAfter: _intensityAfter.round(),
+      emotionalIntensityAfter: _emotionsAfter == null
+          ? 0
+          : _intensityAfter.round(),
       emotionAfter: buildEmotionStorageValue(_emotionsAfter),
       thoughtAfter: nullIfEmpty(_thoughtAfterCtrl),
     );
 
+    setState(() => _saving = true);
     try {
-      await DatabaseHelper.instance.insertExercise(exercise);
-      await _clearDraft();
+      final original = widget.editing;
+      if (original == null) {
+        await DatabaseHelper.instance.insertExercise(exercise);
+        await _clearDraft();
+      } else {
+        final originalType = diaryOptionLabel(
+          original.exerciseType,
+          _exerciseTypes,
+        );
+        final typeIsUnchanged = _isOtherExerciseSelected
+            ? originalType == null &&
+                  _otherExerciseCtrl.text == original.exerciseType
+            : !_isOtherExerciseSelected &&
+                  originalType == _selectedExerciseType &&
+                  (originalType != null || original.exerciseType == null);
+        final updated = original.copyWith(
+          dateTime: _dateTime,
+          exerciseType: typeIsUnchanged
+              ? original.exerciseType
+              : exercise.exerciseType,
+          durationMinutes: _durationMinutes,
+          intention:
+              _selectedIntention ==
+                  diaryOptionLabel(original.intention, _intentionOptions)
+              ? original.intention
+              : exercise.intention,
+          outcome:
+              _selectedOutcome ==
+                  diaryOptionLabel(original.outcome, _outcomeOptions)
+              ? original.outcome
+              : exercise.outcome,
+          emotionBefore: diaryEditEmotion(
+            _emotionsBefore,
+            original.emotionBefore,
+          ),
+          emotionalIntensityBefore: diaryEditIntensity(
+            _emotionsBefore,
+            _intensityBefore,
+            original.emotionBefore,
+            original.emotionalIntensityBefore,
+          ),
+          thoughtBefore: diaryEditText(
+            _thoughtBeforeCtrl,
+            original.thoughtBefore,
+          ),
+          bodySensationsAfter: diaryEditText(
+            _bodyAfterCtrl,
+            original.bodySensationsAfter,
+          ),
+          emotionAfter: diaryEditEmotion(_emotionsAfter, original.emotionAfter),
+          emotionalIntensityAfter: diaryEditIntensity(
+            _emotionsAfter,
+            _intensityAfter,
+            original.emotionAfter,
+            original.emotionalIntensityAfter,
+          ),
+          thoughtAfter: diaryEditText(_thoughtAfterCtrl, original.thoughtAfter),
+        );
+        final saved = widget.updateEntry != null
+            ? await widget.updateEntry!(updated)
+            : await DatabaseHelper.instance.updateExercise(updated) == 1;
+        if (!saved) throw StateError('Esercizio non aggiornato');
+      }
     } catch (e) {
       if (!mounted) return;
+      setState(() => _saving = false);
       showSaveError(context, e);
       return;
     }
 
     if (!mounted) return;
-    Navigator.pop(context);
+    Navigator.pop(context, widget.editing == null ? null : true);
   }
 
   Widget _setupExerciseCard() {
@@ -587,103 +693,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
       softColor: _stepSoft,
       textDark: EntryFormColors.textDark,
       onDateTap: _pickDateTime,
-      children: [
-        if (_currentStep == 1) ...[
-          const EntryCardDivider(),
-          InkWell(
-            onTap: _openExerciseTypeSheet,
-            borderRadius: BorderRadius.circular(24),
-            child: Row(
-              children: [
-                Container(
-                  width: 56,
-                  height: 56,
-                  decoration: BoxDecoration(
-                    color: _stepSoft,
-                    borderRadius: BorderRadius.circular(18),
-                  ),
-                  child: Icon(
-                    Icons.directions_run_rounded,
-                    color: _stepAccent,
-                    size: 27,
-                  ),
-                ),
-                const SizedBox(width: 18),
-                Expanded(
-                  child: Text(
-                    _exerciseDisplayName,
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      color:
-                      _selectedExerciseType == null && !_isOtherExerciseSelected
-                          ? Colors.black.withValues(alpha: 0.45)
-                          : Colors.black,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: Colors.black.withValues(alpha: 0.60),
-                  size: 30,
-                ),
-              ],
-            ),
-          ),
-          const EntryCardDivider(),
-          Row(
-            children: [
-              Container(
-                width: 56,
-                height: 56,
-                decoration: BoxDecoration(
-                  color: _stepSoft,
-                  borderRadius: BorderRadius.circular(18),
-                ),
-                child: Icon(
-                  Icons.timer_outlined,
-                  color: _stepAccent,
-                  size: 27,
-                ),
-              ),
-              const SizedBox(width: 18),
-              Expanded(
-                child: Text(
-                  '$_durationMinutes min',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w900,
-                    color: EntryFormColors.textDark,
-                  ),
-                ),
-              ),
-              ExerciseDurationButton(
-                key: const Key('exercise_duration_minus'),
-                icon: Icons.remove_rounded,
-                softColor: _stepSoft,
-                accentColor: _stepAccent,
-                onTap: () {
-                  setState(() {
-                    _durationMinutes = (_durationMinutes - 5).clamp(5, 300);
-                  });
-                },
-              ),
-              const SizedBox(width: 8),
-              ExerciseDurationButton(
-                key: const Key('exercise_duration_plus'),
-                icon: Icons.add_rounded,
-                softColor: _stepSoft,
-                accentColor: _stepAccent,
-                onTap: () {
-                  setState(() {
-                    _durationMinutes = (_durationMinutes + 5).clamp(5, 300);
-                  });
-                },
-              ),
-            ],
-          ),
-        ],
-      ],
+      children: const [],
     );
   }
 
@@ -708,7 +718,6 @@ class _AddExercisePageState extends State<AddExercisePage> {
         children: [
           const EntrySmallLabel('Intenzione'),
           const SizedBox(height: 10),
-
           for (final it in _intentionOptions)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -723,12 +732,9 @@ class _AddExercisePageState extends State<AddExercisePage> {
                 },
               ),
             ),
-
           const SizedBox(height: 12),
-
           const EntrySmallLabel('Emozione'),
           const SizedBox(height: 10),
-
           EntrySelectorTile(
             icon: Icons.mood_rounded,
             title: 'Che emozione sento?',
@@ -738,25 +744,25 @@ class _AddExercisePageState extends State<AddExercisePage> {
             onTap: () => _openEmotionSheet(
               title: 'Emozioni prima',
               selected: _emotionsBefore,
-              onChanged: (v) => setState(() => _emotionsBefore = v),
+              onChanged: (v) => setState(() {
+                if (_emotionsBefore != v) _intensityBefore = 0;
+                _emotionsBefore = v;
+              }),
             ),
           ),
-
+          if (_emotionsBefore != null) ...[
+            const SizedBox(height: 18),
+            EntrySliderCard(
+              label: 'Quanto è forte quest\u2019emozione',
+              value: _intensityBefore,
+              accentColor: _stepAccent,
+              textDark: EntryFormColors.textDark,
+              onChanged: (v) => setState(() => _intensityBefore = v),
+            ),
+          ],
           const SizedBox(height: 18),
-
-          EntrySliderCard(
-            label: 'Quanto è forte quest\u2019emozione',
-            value: _intensityBefore,
-            accentColor: _stepAccent,
-            textDark: EntryFormColors.textDark,
-            onChanged: (v) => setState(() => _intensityBefore = v),
-          ),
-
-          const SizedBox(height: 18),
-
           const EntrySmallLabel('Pensiero'),
           const SizedBox(height: 10),
-
           EntrySoftTextField(
             controller: _thoughtBeforeCtrl,
             hint: 'Che pensiero passa in questo momento?',
@@ -771,19 +777,96 @@ class _AddExercisePageState extends State<AddExercisePage> {
   Widget _exerciseStep() {
     return EntryGuidedPanel(
       title: 'Esercizio',
-      subtitle: 'Registra il tipo di movimento e la durata.',
+      subtitle: 'Che movimento hai fatto e per quanto tempo?',
       icon: Icons.directions_run_rounded,
       accentColor: _stepAccent,
       softColor: _stepSoft,
       panelColor: _stepPanel,
       textDark: EntryFormColors.textDark,
       textMuted: EntryFormColors.textMuted,
-      child: ExerciseInfoBox(
-        icon: Icons.info_outline_rounded,
-        text:
-        'Scegli sopra il tipo di esercizio svolto e indica per quanto tempo ti sei mosso.',
-        accentColor: _stepAccent,
-        textMuted: EntryFormColors.textMuted,
+      compact: true,
+      showWritingHint: false,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const EntrySmallLabel('Tipo di movimento'),
+          const SizedBox(height: 6),
+          InkWell(
+            onTap: _openExerciseTypeSheet,
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              constraints: const BoxConstraints(minHeight: 44),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      _exerciseDisplayName,
+                      style: const TextStyle(
+                        color: EntryFormColors.textDark,
+                        fontSize: 17,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  const Icon(Icons.keyboard_arrow_down_rounded),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          const EntrySmallLabel('Durata'),
+          const SizedBox(height: 4),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  '$_durationMinutes min',
+                  style: const TextStyle(
+                    color: EntryFormColors.textDark,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+              ExerciseDurationButton(
+                key: const Key('exercise_duration_minus'),
+                icon: Icons.remove_rounded,
+                softColor: Colors.white,
+                accentColor: _stepAccent,
+                onTap: () => setState(() {
+                  _durationMinutes = (_durationMinutes - 5).clamp(5, 300);
+                }),
+              ),
+              const SizedBox(width: 8),
+              ExerciseDurationButton(
+                key: const Key('exercise_duration_plus'),
+                icon: Icons.add_rounded,
+                softColor: Colors.white,
+                accentColor: _stepAccent,
+                onTap: () => setState(() {
+                  _durationMinutes = (_durationMinutes + 5).clamp(5, 300);
+                }),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              onPressed: _pickDateTime,
+              style: TextButton.styleFrom(
+                foregroundColor: EntryFormColors.textDark,
+              ),
+              icon: const Icon(Icons.calendar_today_outlined, size: 16),
+              label: Text(formatPrettyDate(_dateTime)),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -803,7 +886,6 @@ class _AddExercisePageState extends State<AddExercisePage> {
         children: [
           const EntrySmallLabel('Esito'),
           const SizedBox(height: 10),
-
           for (final o in _outcomeOptions)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
@@ -818,24 +900,18 @@ class _AddExercisePageState extends State<AddExercisePage> {
                 },
               ),
             ),
-
           const SizedBox(height: 12),
-
           const EntrySmallLabel('Corpo'),
           const SizedBox(height: 10),
-
           EntrySoftTextField(
             controller: _bodyAfterCtrl,
             hint: 'Che sensazioni fisiche noto?',
             icon: Icons.accessibility_new_rounded,
             accentColor: _stepAccent,
           ),
-
           const SizedBox(height: 18),
-
           const EntrySmallLabel('Emozione'),
           const SizedBox(height: 10),
-
           EntrySelectorTile(
             icon: Icons.mood_rounded,
             title: 'Che emozione sento adesso?',
@@ -845,25 +921,25 @@ class _AddExercisePageState extends State<AddExercisePage> {
             onTap: () => _openEmotionSheet(
               title: 'Emozioni dopo',
               selected: _emotionsAfter,
-              onChanged: (v) => setState(() => _emotionsAfter = v),
+              onChanged: (v) => setState(() {
+                if (_emotionsAfter != v) _intensityAfter = 0;
+                _emotionsAfter = v;
+              }),
             ),
           ),
-
+          if (_emotionsAfter != null) ...[
+            const SizedBox(height: 18),
+            EntrySliderCard(
+              label: 'Quanto è forte quest\u2019emozione',
+              value: _intensityAfter,
+              accentColor: _stepAccent,
+              textDark: EntryFormColors.textDark,
+              onChanged: (v) => setState(() => _intensityAfter = v),
+            ),
+          ],
           const SizedBox(height: 18),
-
-          EntrySliderCard(
-            label: 'Quanto è forte quest\u2019emozione',
-            value: _intensityAfter,
-            accentColor: _stepAccent,
-            textDark: EntryFormColors.textDark,
-            onChanged: (v) => setState(() => _intensityAfter = v),
-          ),
-
-          const SizedBox(height: 18),
-
           const EntrySmallLabel('Pensiero'),
           const SizedBox(height: 10),
-
           EntrySoftTextField(
             controller: _thoughtAfterCtrl,
             hint: 'Che pensiero rimane dopo il movimento?',
@@ -900,6 +976,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
               ),
             ),
             SingleChildScrollView(
+              key: ValueKey('exercise-scroll-$_currentStep'),
               keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
               padding: EdgeInsets.fromLTRB(
                 horizontalPadding,
@@ -913,7 +990,9 @@ class _AddExercisePageState extends State<AddExercisePage> {
                   child: Column(
                     children: [
                       EntryFormHeader(
-                        title: 'Nuovo esercizio',
+                        title: widget.editing == null
+                            ? 'Nuovo esercizio'
+                            : 'Modifica esercizio',
                         subtitle: 'Registra movimento, emozioni e sensazioni',
                         accentColor: _stepAccent,
                       ),
@@ -940,18 +1019,30 @@ class _AddExercisePageState extends State<AddExercisePage> {
                         ],
                       ),
                       const SizedBox(height: 20),
-                      _setupExerciseCard(),
-                      const SizedBox(height: 16),
-                      EntrySuggestionCard(
-                        suggestion: _currentStep == 2
-                            ? _suggestionAfterExercise
-                            : _suggestionBeforeExercise,
-                        accentColor: _stepAccent,
-                        softColor: _stepSoft,
-                        textDark: EntryFormColors.textDark,
-                        textMuted: EntryFormColors.textMuted,
-                      ),
-                      const SizedBox(height: 16),
+                      if (_currentStep != 1) ...[
+                        _setupExerciseCard(),
+                        const SizedBox(height: 16),
+                        if (_currentStep == 0)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 4),
+                            child: Text(
+                              _suggestionBeforeExercise,
+                              style: const TextStyle(
+                                color: EntryFormColors.textMuted,
+                                fontSize: 14,
+                              ),
+                            ),
+                          )
+                        else
+                          EntrySuggestionCard(
+                            suggestion: _suggestionAfterExercise,
+                            accentColor: _stepAccent,
+                            softColor: _stepSoft,
+                            textDark: EntryFormColors.textDark,
+                            textMuted: EntryFormColors.textMuted,
+                          ),
+                        const SizedBox(height: 16),
+                      ],
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 220),
                         switchInCurve: Curves.easeOut,
@@ -979,7 +1070,10 @@ class _AddExercisePageState extends State<AddExercisePage> {
         isLastStep: _currentStep == 2,
         onBack: _previousStep,
         onNext: _nextStep,
+        onCommitEdit: widget.editing == null ? null : _save,
+        isSaving: _saving,
         onSaveDraft: _saveDraftAndExit,
+        onDiscardDraft: () => EntryDraftTools.discard(context, _draftKey),
       ),
     );
   }

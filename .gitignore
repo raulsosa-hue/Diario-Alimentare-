@@ -4,3 +4,7 @@
 build/
 #pubspec.lock
 .flutter-plugins-dependencies
+android/key.properties
+*.jks
+*.keystore
+*.p12

@@ -4,7 +4,7 @@ import 'base_model.dart';
 
 /// Immutable domain model for a meal diary entry.
 ///
-/// [startTime] and [endTime] are stored as "HH:mm" strings (24-hour format).
+/// Times use "HH:mm" (24-hour format); an empty [endTime] means not entered.
 /// [dateTime] is the user-selected diary timestamp (local time).
 /// [createdAt] and [updatedAt] are UTC audit timestamps managed by the DB
 /// (null before the first DB round-trip).
@@ -31,15 +31,15 @@ final class Meal implements BaseModel {
     this.emotionBefore,
     this.thoughtBefore,
     required this.startTime,
-    required this.endTime,
+    this.endTime = '',
     this.whatEaten,
     this.bodySensationsAfter,
     this.emotionalIntensityAfter = 0,
     this.emotionAfter,
     this.thoughtAfter,
-  })  : id = null,
-        createdAt = null,
-        updatedAt = null;
+  }) : id = null,
+       createdAt = null,
+       updatedAt = null;
 
   /// Internal constructor used by [fromMap] and [copyWith] to hydrate
   /// DB-managed fields that the public constructor intentionally hides.
@@ -88,7 +88,9 @@ final class Meal implements BaseModel {
 
   // --- During meal ---
   final String startTime; // "HH:mm"
-  final String endTime; // "HH:mm"
+  final String endTime; // "HH:mm" or empty
+
+  String get timeLabel => endTime.isEmpty ? startTime : '$startTime – $endTime';
   final String? whatEaten;
 
   // --- After meal ---
@@ -124,19 +126,39 @@ final class Meal implements BaseModel {
       updatedAt: updatedAt,
       dateTime: dateTime ?? this.dateTime,
       mealType: mealType ?? this.mealType,
-      location: identical(location, absent) ? this.location : location as String?,
-      withWhom: identical(withWhom, absent) ? this.withWhom : withWhom as String?,
-      bodySensationsBefore: identical(bodySensationsBefore, absent) ? this.bodySensationsBefore : bodySensationsBefore as String?,
-      emotionalIntensityBefore: emotionalIntensityBefore ?? this.emotionalIntensityBefore,
-      emotionBefore: identical(emotionBefore, absent) ? this.emotionBefore : emotionBefore as String?,
-      thoughtBefore: identical(thoughtBefore, absent) ? this.thoughtBefore : thoughtBefore as String?,
+      location: identical(location, absent)
+          ? this.location
+          : location as String?,
+      withWhom: identical(withWhom, absent)
+          ? this.withWhom
+          : withWhom as String?,
+      bodySensationsBefore: identical(bodySensationsBefore, absent)
+          ? this.bodySensationsBefore
+          : bodySensationsBefore as String?,
+      emotionalIntensityBefore:
+          emotionalIntensityBefore ?? this.emotionalIntensityBefore,
+      emotionBefore: identical(emotionBefore, absent)
+          ? this.emotionBefore
+          : emotionBefore as String?,
+      thoughtBefore: identical(thoughtBefore, absent)
+          ? this.thoughtBefore
+          : thoughtBefore as String?,
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
-      whatEaten: identical(whatEaten, absent) ? this.whatEaten : whatEaten as String?,
-      bodySensationsAfter: identical(bodySensationsAfter, absent) ? this.bodySensationsAfter : bodySensationsAfter as String?,
-      emotionalIntensityAfter: emotionalIntensityAfter ?? this.emotionalIntensityAfter,
-      emotionAfter: identical(emotionAfter, absent) ? this.emotionAfter : emotionAfter as String?,
-      thoughtAfter: identical(thoughtAfter, absent) ? this.thoughtAfter : thoughtAfter as String?,
+      whatEaten: identical(whatEaten, absent)
+          ? this.whatEaten
+          : whatEaten as String?,
+      bodySensationsAfter: identical(bodySensationsAfter, absent)
+          ? this.bodySensationsAfter
+          : bodySensationsAfter as String?,
+      emotionalIntensityAfter:
+          emotionalIntensityAfter ?? this.emotionalIntensityAfter,
+      emotionAfter: identical(emotionAfter, absent)
+          ? this.emotionAfter
+          : emotionAfter as String?,
+      thoughtAfter: identical(thoughtAfter, absent)
+          ? this.thoughtAfter
+          : thoughtAfter as String?,
     );
   }
 
@@ -171,21 +193,27 @@ final class Meal implements BaseModel {
   factory Meal.fromMap(Map<String, Object?> map) {
     return Meal._(
       id: map['id'] as int?,
-      createdAt: map['created_at'] == null ? null : DateTime.parse(map['created_at'] as String),
-      updatedAt: map['updated_at'] == null ? null : DateTime.parse(map['updated_at'] as String),
+      createdAt: map['created_at'] == null
+          ? null
+          : DateTime.parse(map['created_at'] as String),
+      updatedAt: map['updated_at'] == null
+          ? null
+          : DateTime.parse(map['updated_at'] as String),
       dateTime: DateTime.parse(map['date_time'] as String).toLocal(),
       mealType: (map['meal_type'] as String?) ?? 'Colazione',
       location: map['location'] as String?,
       withWhom: map['with_whom'] as String?,
       bodySensationsBefore: map['body_sensations_before'] as String?,
-      emotionalIntensityBefore: (map['emotional_intensity_before'] as num?)?.toInt() ?? 0,
+      emotionalIntensityBefore:
+          (map['emotional_intensity_before'] as num?)?.toInt() ?? 0,
       emotionBefore: map['emotion_before'] as String?,
       thoughtBefore: map['thought_before'] as String?,
       startTime: map['start_time'] as String,
       endTime: map['end_time'] as String,
       whatEaten: map['what_eaten'] as String?,
       bodySensationsAfter: map['body_sensations_after'] as String?,
-      emotionalIntensityAfter: (map['emotional_intensity_after'] as num?)?.toInt() ?? 0,
+      emotionalIntensityAfter:
+          (map['emotional_intensity_after'] as num?)?.toInt() ?? 0,
       emotionAfter: map['emotion_after'] as String?,
       thoughtAfter: map['thought_after'] as String?,
     );
@@ -199,11 +227,16 @@ final class Meal implements BaseModel {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Meal && runtimeType == other.runtimeType && id == other.id && dateTime == other.dateTime && mealType == other.mealType;
+      other is Meal &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          dateTime == other.dateTime &&
+          mealType == other.mealType;
 
   @override
   int get hashCode => Object.hash(id, dateTime, mealType);
 
   @override
-  String toString() => 'Meal(id: $id, mealType: $mealType, dateTime: $dateTime)';
+  String toString() =>
+      'Meal(id: $id, mealType: $mealType, dateTime: $dateTime)';
 }

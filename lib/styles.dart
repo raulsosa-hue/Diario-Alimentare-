@@ -35,6 +35,8 @@ abstract final class DS {
   static const Color textNd = Color(0x66000000); // ~40% black — "N/D" values
 
   // --- Diary ---
+  static const Color diaryBeforeAccent = Color(0xFFE98926);
+  static const Color diaryAfterAccent = Color(0xFF4F9B65);
   static const Color diaryMealAccent = Color(0xFFF7E6D6); // peach
   static const Color diaryExerciseAccent = Color(0xFFE3F2E7); // green
   static const Color diaryMealHeader = Color(0xFFE4C0A0); // darkest peach

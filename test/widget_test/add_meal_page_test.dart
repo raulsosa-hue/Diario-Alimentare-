@@ -11,16 +11,12 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   Future<void> pumpAddMealPage(
-      WidgetTester tester, {
-        Map<String, Object> prefs = const {},
-      }) async {
+    WidgetTester tester, {
+    Map<String, Object> prefs = const {},
+  }) async {
     SharedPreferences.setMockInitialValues(prefs);
 
-    await tester.pumpWidget(
-      const MaterialApp(
-        home: AddMealPage(),
-      ),
-    );
+    await tester.pumpWidget(const MaterialApp(home: AddMealPage()));
 
     await tester.pump();
     await tester.pumpAndSettle();
@@ -33,10 +29,10 @@ void main() {
   }
 
   Future<void> tapVisibleText(
-      WidgetTester tester,
-      String text, {
-        bool last = false,
-      }) async {
+    WidgetTester tester,
+    String text, {
+    bool last = false,
+  }) async {
     final finder = find.text(text);
     expect(finder, findsWidgets);
 
@@ -59,7 +55,10 @@ void main() {
       expect(find.text('Dopo'), findsOneWidget);
 
       expect(find.text('Come mi sento prima di mangiare?'), findsOneWidget);
-      expect(find.text('Racconta il momento prima di mangiare.'), findsOneWidget);
+      expect(
+        find.text('Racconta il momento prima di mangiare.'),
+        findsOneWidget,
+      );
 
       expect(find.text('Contesto'), findsOneWidget);
       expect(textFieldWithHint('Dove sono?'), findsOneWidget);
@@ -68,12 +67,17 @@ void main() {
       expect(find.text('Corpo'), findsOneWidget);
       expect(textFieldWithHint('Che sensazioni fisiche noto?'), findsOneWidget);
 
-      expect(find.text('Intensità emotiva 0–10'), findsOneWidget);
-      expect(find.text('Emozioni'), findsOneWidget);
-      expect(textFieldWithHint('Pensiero'), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.text('Emozione'), findsOneWidget);
+      expect(
+        textFieldWithHint('Che pensiero passa in questo momento?'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets('passa allo step Pasto e mostra i campi del pasto', (tester) async {
+    testWidgets('passa allo step Pasto e mostra i campi del pasto', (
+      tester,
+    ) async {
       await pumpAddMealPage(tester);
 
       await tapVisibleText(tester, 'Pasto');
@@ -83,7 +87,7 @@ void main() {
 
       expect(find.text('Orario'), findsOneWidget);
       expect(find.text('Inizio'), findsOneWidget);
-      expect(find.text('Fine'), findsOneWidget);
+      expect(find.text('Fine (facoltativa)'), findsOneWidget);
 
       expect(find.text('Cosa mangio'), findsOneWidget);
       expect(textFieldWithHint('Descrivi il pasto...'), findsOneWidget);
@@ -102,7 +106,9 @@ void main() {
 
       expect(find.text('Tipo di pasto'), findsOneWidget);
 
-      final newMealType = kMealTypes.contains('Cena') ? 'Cena' : kMealTypes.last;
+      final newMealType = kMealTypes.contains('Cena')
+          ? 'Cena'
+          : kMealTypes.last;
 
       await tapVisibleText(tester, newMealType, last: true);
 
@@ -123,47 +129,41 @@ void main() {
       expect(find.text('Pasta al pomodoro'), findsOneWidget);
     });
 
-    testWidgets('passa allo step Dopo e mostra i campi dopo pasto', (tester) async {
+    testWidgets('passa allo step Dopo e mostra i campi dopo pasto', (
+      tester,
+    ) async {
       await pumpAddMealPage(tester);
 
       await tapVisibleText(tester, 'Dopo');
 
       expect(find.text('Come mi sento dopo il pasto?'), findsOneWidget);
-      expect(find.text('Osserva come stai dopo aver mangiato.'), findsOneWidget);
+      expect(
+        find.text('Osserva come stai dopo aver mangiato.'),
+        findsOneWidget,
+      );
 
       expect(find.text('Corpo'), findsOneWidget);
       expect(textFieldWithHint('Che sensazioni fisiche noto?'), findsOneWidget);
 
-      expect(find.text('Intensità emotiva 0–10'), findsOneWidget);
-      expect(find.text('Emozioni'), findsOneWidget);
-      expect(textFieldWithHint('Pensiero'), findsOneWidget);
+      expect(find.byType(Slider), findsNothing);
+      expect(find.text('Emozione'), findsOneWidget);
+      expect(
+        textFieldWithHint('Che pensiero rimane dopo il pasto?'),
+        findsOneWidget,
+      );
     });
 
-    testWidgets(
-      'mostra errore se provo a salvare senza ora di fine',
-          (tester) async {
-        await pumpAddMealPage(tester);
+    // Actual saving without an end time is exercised through Home and SQLite
+    // in prova_2_test.dart; here we check that the optional field is labelled.
+    testWidgets('l’ora di fine è indicata come facoltativa', (tester) async {
+      await pumpAddMealPage(tester);
+      await tapVisibleText(tester, 'Pasto');
+      expect(find.text('Fine (facoltativa)'), findsOneWidget);
+    });
 
-        await tapVisibleText(tester, 'Dopo');
-
-        final saveButton = find.text('Salva');
-        expect(saveButton, findsOneWidget);
-
-        await tester.tap(saveButton);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 300));
-
-        expect(
-          find.text('Inserisci ora di inizio e fine del pasto'),
-          findsOneWidget,
-        );
-
-        expect(find.text('Registra il momento del pasto.'), findsOneWidget);
-        expect(find.text('Fine'), findsOneWidget);
-      },
-    );
-
-    testWidgets('carica una bozza salvata da SharedPreferences', (tester) async {
+    testWidgets('carica una bozza salvata da SharedPreferences', (
+      tester,
+    ) async {
       final mealType = kMealTypes.contains('Cena') ? 'Cena' : kMealTypes.last;
 
       final draft = jsonEncode({
@@ -185,12 +185,7 @@ void main() {
         'currentStep': 1,
       });
 
-      await pumpAddMealPage(
-        tester,
-        prefs: {
-          'add_meal_draft_v1': draft,
-        },
-      );
+      await pumpAddMealPage(tester, prefs: {'add_meal_draft_v1': draft});
 
       expect(find.text('Registra il momento del pasto.'), findsOneWidget);
       expect(find.text(mealType), findsOneWidget);

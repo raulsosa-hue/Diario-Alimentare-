@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../utils/initial_capital_formatter.dart';
 
 class ExerciseSoftTextField extends StatelessWidget {
   final TextEditingController controller;
@@ -17,6 +18,8 @@ class ExerciseSoftTextField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return TextField(
+      textCapitalization: TextCapitalization.sentences,
+      inputFormatters: const [InitialCapitalFormatter()],
       controller: controller,
       minLines: 1,
       maxLines: 3,

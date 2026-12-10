@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show MethodChannel, PlatformException, MissingPluginException;
 import 'package:mi_ascolto/widgets/app_icon_mark.dart';
 
 import '../styles.dart';
@@ -26,6 +28,23 @@ class HomePage extends StatelessWidget {
 
   static const Color _textDark = Color(0xFF27312B);
 
+  Future<void> _openPrivacyPolicy(BuildContext context) async {
+    const channel = MethodChannel('it.raul.diarioAlimentare/privacy');
+    var opened = false;
+    try {
+      opened = await channel.invokeMethod<bool>('openPrivacyPolicy') ?? false;
+    } on PlatformException {
+      // Show an actionable message below.
+    } on MissingPluginException {
+      // Show an actionable message below.
+    }
+    if (!opened && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossibile aprire l’informativa. Riprova.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
@@ -39,11 +58,7 @@ class HomePage extends StatelessWidget {
       body: SafeArea(
         child: Stack(
           children: [
-            const Positioned(
-              top: 115,
-              right: -55,
-              child: _DecorativeLeaf(),
-            ),
+            const Positioned(top: 115, right: -55, child: _DecorativeLeaf()),
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 horizontalPadding,
@@ -59,9 +74,7 @@ class HomePage extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     const _HomeHeader(),
-                    SizedBox(
-                      height: (size.height * 0.06).clamp(38.0, 60.0),
-                    ),
+                    SizedBox(height: (size.height * 0.06).clamp(38.0, 60.0)),
                     _HomeActionCard(
                       title: 'PASTO',
                       subtitle: 'Mangia, senti e\nannota',
@@ -100,12 +113,18 @@ class HomePage extends StatelessWidget {
                       backgroundColor: _diaryLight,
                       onTap: () {
                         Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const DiaryPage(),
-                          ),
+                          MaterialPageRoute(builder: (_) => const DiaryPage()),
                         );
                       },
                     ),
+                    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) ...[
+                      const SizedBox(height: 10),
+                      TextButton(
+                        onPressed: () => _openPrivacyPolicy(context),
+                        style: TextButton.styleFrom(foregroundColor: _greenDark),
+                        child: const Text('Informativa sulla privacy'),
+                      ),
+                    ],
                   ],
                 ),
               ),
@@ -132,45 +151,41 @@ class _HomeHeader extends StatelessWidget {
         Row(
           children: [
             const SizedBox(width: 48),
-
             Expanded(
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Text(
-                    'Mi Ascolto',
-                    textAlign: TextAlign.center,
-                    style: DS.pageTitle.copyWith(
-                      fontSize: titleSize,
-                      fontStyle: FontStyle.italic,
-                      fontWeight: FontWeight.w800,
-                      color: HomePage._greenDark,
-                      letterSpacing: 0.2,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Mi Ascolto',
+                      textAlign: TextAlign.center,
+                      style: DS.pageTitle.copyWith(
+                        fontSize: titleSize,
+                        fontStyle: FontStyle.italic,
+                        fontWeight: FontWeight.w800,
+                        color: HomePage._greenDark,
+                        letterSpacing: 0.2,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: 2),
-                  AppIconMark(
-                    size: 40,
-                    color: HomePage._greenDark,
-                  ),
-                ],
+                    const SizedBox(width: 2),
+                    AppIconMark(size: 40, color: HomePage._greenDark),
+                  ],
+                ),
               ),
             ),
-
             const MindfulnessReminderButton(),
           ],
         ),
-
         const SizedBox(height: 32),
-
         Text(
-          'Ascolta il tuo corpo,\nsegui le tue emozioni',
+          'Un momento per ascoltarti',
           textAlign: TextAlign.center,
           style: DS.navLabel.copyWith(
             fontSize: subtitleSize,
             height: 1.35,
             fontWeight: FontWeight.w600,
-            color: HomePage._greenDark.withValues(alpha: 0.78),
+            color: HomePage._greenDark,
           ),
         ),
       ],
@@ -241,13 +256,15 @@ class _HomeActionCardState extends State<_HomeActionCard> {
             ),
             boxShadow: [
               BoxShadow(
-                color: widget.accentColor.withValues(alpha: _pressed ? 0.10 : 0.16),
-                blurRadius: _pressed ? 12 : 22,
-                offset: _pressed ? const Offset(0, 5) : const Offset(0, 12),
+                color: widget.accentColor.withValues(
+                  alpha: _pressed ? 0.06 : 0.09,
+                ),
+                blurRadius: _pressed ? 9 : 15,
+                offset: _pressed ? const Offset(0, 4) : const Offset(0, 8),
               ),
               BoxShadow(
-                color: Colors.black.withValues(alpha: _pressed ? 0.04 : 0.07),
-                blurRadius: _pressed ? 10 : 18,
+                color: Colors.black.withValues(alpha: _pressed ? 0.02 : 0.04),
+                blurRadius: _pressed ? 8 : 13,
                 offset: _pressed ? const Offset(0, 4) : const Offset(0, 9),
               ),
             ],
@@ -262,17 +279,13 @@ class _HomeActionCardState extends State<_HomeActionCard> {
                   color: widget.accentColor,
                   boxShadow: [
                     BoxShadow(
-                      color: widget.accentColor.withValues(alpha: 0.30),
+                      color: widget.accentColor.withValues(alpha: 0.18),
                       blurRadius: 18,
                       offset: const Offset(0, 8),
                     ),
                   ],
                 ),
-                child: Icon(
-                  widget.icon,
-                  color: Colors.white,
-                  size: iconSize,
-                ),
+                child: Icon(widget.icon, color: Colors.white, size: iconSize),
               ),
               const SizedBox(width: 22),
               Expanded(
@@ -287,7 +300,7 @@ class _HomeActionCardState extends State<_HomeActionCard> {
                       style: DS.pageTitle.copyWith(
                         fontSize: titleFontSize,
                         fontWeight: FontWeight.w900,
-                        color: widget.accentColor,
+                        color: HomePage._textDark,
                         letterSpacing: 0.8,
                         height: 1.05,
                       ),

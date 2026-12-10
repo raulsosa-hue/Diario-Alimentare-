@@ -1,28 +1,49 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:printing/printing.dart';
 import '../models/meal.dart';
-import '../models/exercise.dart';
+import 'add_meal_page.dart';
+import 'add_exercise_page.dart';
 import '../repository/diary_repository.dart';
 import '../services/pdf_diary_export.dart';
 import '../widgets/app_icon_mark.dart';
 import '../widgets/common_buttons.dart';
-import '../widgets/diary/diary_meal_card.dart';
+import '../widgets/diary/diary_destructive_action.dart';
 import '../widgets/diary/diary_exercise_card.dart';
+import '../widgets/diary/diary_meal_card.dart';
 import '../widgets/diary/week_expansion_card.dart';
 
+enum _DiaryExport { brief, complete }
+
 class DiaryPage extends StatefulWidget {
-  const DiaryPage({super.key});
+  const DiaryPage({super.key, this.repository});
+
+  final DiaryRepository? repository;
 
   @override
   State<DiaryPage> createState() => _DiaryPageState();
 }
 
 class _DiaryPageState extends State<DiaryPage> {
-  final DiaryRepository _repository = DiaryRepository();
+  late final DiaryRepository _repository = widget.repository ?? DiaryRepository();
 
   bool _isLoading = true;
   List<DiaryWeekGroup> _weekGroups = [];
   DateTime? _sharingWeek;
+  bool _isDeletingEntry = false;
+  bool _isEditingEntry = false;
+  bool _compactHeader = false;
+  DiaryEntry? _focusedEntry;
+  int _focusRevision = 0;
+  GlobalKey _focusedCardKey = GlobalKey();
+
+  static bool _sameSavedEntry(DiaryEntry a, DiaryEntry b) => switch ((a, b)) {
+        (MealDiaryEntry(meal: final first), MealDiaryEntry(meal: final second)) => first.id != null && first.id == second.id,
+        (ExerciseDiaryEntry(exercise: final first), ExerciseDiaryEntry(exercise: final second)) =>
+          first.id != null && first.id == second.id,
+        _ => false,
+      };
 
   static const Color _pageBg = Color(0xFFFCFAF5);
   static const Color _textDark = Color(0xFF22312B);
@@ -30,6 +51,42 @@ class _DiaryPageState extends State<DiaryPage> {
   static const Color _green = Color(0xFF5B9E4D);
   static const Color _greenDark = Color(0xFF173D2C);
   static const Color _greenSoft = Color(0xFFF1F8EF);
+
+  Widget _compactDiaryHeader() => SizedBox(
+        height: 48,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Align(
+              alignment: Alignment.centerLeft,
+              child: IconButton(
+                tooltip: 'Indietro',
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+            ),
+            const Text(
+              'Diario',
+              style: TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.w800,
+                color: _greenDark,
+              ),
+            ),
+          ],
+        ),
+      );
+
+  bool _onDiaryScroll(ScrollNotification notification) {
+    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) return false;
+    final pixels = notification.metrics.pixels;
+    if (!_compactHeader && pixels > 65) {
+      setState(() => _compactHeader = true);
+    } else if (_compactHeader && pixels < 12) {
+      setState(() => _compactHeader = false);
+    }
+    return false;
+  }
 
   Widget _topHeader() {
     return Padding(
@@ -67,10 +124,7 @@ class _DiaryPageState extends State<DiaryPage> {
                       ),
                     ),
                     SizedBox(width: 1),
-                    AppIconMark(
-                      size: 40,
-                      color: _green,
-                    ),
+                    AppIconMark(size: 40, color: _green),
                   ],
                 ),
               ],
@@ -166,11 +220,7 @@ class _DiaryPageState extends State<DiaryPage> {
   }
 
   Widget _loadingState() {
-    return const Center(
-      child: CircularProgressIndicator(
-        color: _green,
-      ),
-    );
+    return const Center(child: CircularProgressIndicator(color: _green));
   }
 
   @override
@@ -179,17 +229,34 @@ class _DiaryPageState extends State<DiaryPage> {
     _loadData();
   }
 
-  Future<void> _loadData() async {
+  Future<void> _loadData({DiaryEntry? reveal}) async {
     try {
       final entries = await _repository.getDiaryEntries();
       final groups = buildDiaryWeekGroups(entries);
 
       if (!mounted) return;
 
+      DiaryEntry? found;
+      final target = reveal ?? _focusedEntry;
+      if (target != null) {
+        for (final entry in entries) {
+          if (_sameSavedEntry(entry, target)) {
+            found = entry;
+            break;
+          }
+        }
+      }
+      final jump = reveal != null && found != null;
       setState(() {
         _weekGroups = groups;
         _isLoading = false;
+        _focusedEntry = found;
+        if (jump) {
+          _focusRevision++;
+          _focusedCardKey = GlobalKey();
+        }
       });
+      if (jump) _showFocusedCard(_focusRevision);
     } catch (_) {
       if (!mounted) return;
 
@@ -202,48 +269,254 @@ class _DiaryPageState extends State<DiaryPage> {
   Future<void> _shareWeek(DiaryWeekGroup group) async {
     if (_sharingWeek != null) return;
 
+    final choice = await showDialog<_DiaryExport>(
+      context: context,
+      builder: (context) => SimpleDialog(
+        title: const Text('Esporta settimana in PDF'),
+        children: [
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, _DiaryExport.brief),
+            child: const ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Alimenti e attività'),
+              subtitle: Text(
+                'Cosa hai mangiato e tipo e durata dell’attività. Senza pensieri o emozioni.',
+              ),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context, _DiaryExport.complete),
+            child: const ListTile(
+              contentPadding: EdgeInsets.zero,
+              title: Text('Diario completo'),
+              subtitle: Text('Include anche pensieri, emozioni ed esercizi.'),
+            ),
+          ),
+          SimpleDialogOption(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Annulla'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null || _sharingWeek != null) return;
+
     setState(() => _sharingWeek = group.monday);
 
     try {
-      final meals = <Meal>[];
-      final exercises = <Exercise>[];
+      final entries = group.days.expand((day) => day.entries);
+      final monday = group.monday;
+      final date = '${monday.year}_${twoDigit(monday.month)}_${twoDigit(monday.day)}';
+      final String filename;
+      final Uint8List pdf;
 
-      for (final day in group.days) {
-        for (final entry in day.entries) {
+      if (choice == _DiaryExport.brief) {
+        final summary = <BriefPdfEntry>[];
+        for (final entry in entries) {
           switch (entry) {
-            case MealDiaryEntry(meal: final m):
-              meals.add(m);
-            case ExerciseDiaryEntry(exercise: final e):
-              exercises.add(e);
+            case MealDiaryEntry(meal: final meal):
+              final note = meal.whatEaten;
+              if (note != null && note.trim().isNotEmpty) {
+                summary.add((
+                  dateTime: meal.dateTime,
+                  kind: BriefPdfKind.food,
+                  description: note,
+                  mealType: kMealTypes.contains(meal.mealType) ? meal.mealType : null,
+                  minutes: null,
+                ));
+              }
+            case ExerciseDiaryEntry(exercise: final exercise):
+              final type = briefActivityName(exercise.exerciseType ?? '');
+              if (type.isNotEmpty) {
+                summary.add((
+                  dateTime: exercise.dateTime,
+                  kind: BriefPdfKind.activity,
+                  description: type,
+                  mealType: null,
+                  minutes: exercise.durationMinutes > 0 ? exercise.durationMinutes : null,
+                ));
+              }
           }
         }
+        if (summary.isEmpty) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text(
+                'Non ci sono alimenti o attività da esportare questa settimana.',
+              ),
+            ),
+          );
+          return;
+        }
+        filename = 'alimenti_e_attivita_$date.pdf';
+        pdf = await generateWeeklyBriefPdf(monday: monday, entries: summary);
+      } else {
+        filename = 'diario_$date.pdf';
+        pdf = await generateWeeklyDiaryPdf(
+          monday: monday,
+          meals: entries.whereType<MealDiaryEntry>().map((entry) => entry.meal).toList(),
+          exercises: entries.whereType<ExerciseDiaryEntry>().map((entry) => entry.exercise).toList(),
+        );
       }
 
-      final bytes = await generateWeeklyDiaryPdf(
-        monday: group.monday,
-        meals: meals,
-        exercises: exercises,
-      );
-
       if (!mounted) return;
-
-      await Printing.sharePdf(
-        bytes: bytes,
-        filename: 'diario_${group.monday.year}_${twoDigit(group.monday.month)}_${twoDigit(group.monday.day)}.pdf',
-      );
+      await Printing.sharePdf(bytes: pdf, filename: filename);
     } catch (_) {
       if (!mounted) return;
-
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Errore durante la creazione del PDF'),
-        ),
+        const SnackBar(content: Text('Errore durante la creazione del PDF')),
       );
     } finally {
-      if (mounted) {
-        setState(() => _sharingWeek = null);
-      }
+      if (mounted) setState(() => _sharingWeek = null);
     }
+  }
+
+  Future<void> _deleteEntry(DiaryEntry entry) async {
+    if (_isDeletingEntry) return;
+    _isDeletingEntry = true;
+    try {
+      final kind = entry is MealDiaryEntry ? 'pasto' : 'esercizio';
+      final confirmed = await confirmDiaryDestructiveAction(
+        context,
+        title: 'Eliminare questo $kind?',
+        message: 'Solo questo evento sarà eliminato dal Diario.',
+        actionLabel: 'Elimina',
+      );
+      if (!mounted || !confirmed) return;
+
+      if (!await _repository.deleteEntry(entry)) {
+        throw StateError('Nessun evento eliminato');
+      }
+      if (!mounted) return;
+      await _loadData();
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Impossibile eliminare questo evento.')),
+      );
+    } finally {
+      _isDeletingEntry = false;
+    }
+  }
+
+  Future<void> _editEntry(DiaryEntry entry) async {
+    if (_isEditingEntry || _isDeletingEntry) return;
+    _isEditingEntry = true;
+    DiaryEntry? edited;
+    try {
+      final saved = await Navigator.of(context).push<bool>(
+        MaterialPageRoute(
+          builder: (_) => switch (entry) {
+            MealDiaryEntry(meal: final meal) => AddMealPage(
+                editing: meal,
+                updateEntry: (meal) async {
+                  final ok = await _repository.updateMeal(meal);
+                  if (ok) edited = MealDiaryEntry(meal);
+                  return ok;
+                },
+              ),
+            ExerciseDiaryEntry(exercise: final exercise) => AddExercisePage(
+                editing: exercise,
+                updateEntry: (exercise) async {
+                  final ok = await _repository.updateExercise(exercise);
+                  if (ok) edited = ExerciseDiaryEntry(exercise);
+                  return ok;
+                },
+              ),
+          },
+        ),
+      );
+      if (!mounted || saved != true) return;
+      await _loadData(reveal: edited);
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Modifiche salvate')));
+    } finally {
+      _isEditingEntry = false;
+    }
+  }
+
+  void _showFocusedCard(int revision, [int retries = 4]) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || revision != _focusRevision) return;
+      final target = _focusedCardKey.currentContext;
+      if (target == null) {
+        if (retries > 0) {
+          _showFocusedCard(revision, retries - 1);
+          WidgetsBinding.instance.ensureVisualUpdate();
+        }
+        return;
+      }
+      Scrollable.ensureVisible(
+        target,
+        alignment: 0.26,
+        duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+      );
+    });
+  }
+
+  Widget _weekCard(int index, {DiaryEntry? focus}) {
+    final group = _weekGroups[index];
+    final date = focus?.dateTime;
+    return WeekExpansionCard(
+      key: ValueKey(group.monday),
+      group: group,
+      initiallyExpanded: index == 0 || focus != null,
+      isSharing: _sharingWeek == group.monday,
+      onShare: () => _shareWeek(group),
+      onEntryTap: _openEntryDetail,
+      onEntryDelete: _deleteEntry,
+      onEntryEdit: _editEntry,
+      revealDay: date == null ? null : DateTime(date.year, date.month, date.day),
+      focusedCardKey: focus == null ? null : _focusedCardKey,
+      isFocusedEntry: focus == null ? null : (entry) => _sameSavedEntry(entry, focus),
+    );
+  }
+
+  Widget _diaryList(double horizontalPadding) {
+    final focus = _focusedEntry;
+    final destination = focus == null ? -1 : _weekGroups.indexWhere((group) => group.monday == mondayOf(focus.dateTime));
+
+    if (destination < 0 || focus == null) {
+      return ListView.separated(
+        padding: EdgeInsets.fromLTRB(horizontalPadding, 8, horizontalPadding, 28),
+        itemCount: _weekGroups.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 14),
+        itemBuilder: (_, index) => _weekCard(index),
+      );
+    }
+
+    // Center at the edited week even when it was previously outside the
+    // viewport. Weeks on either side remain in chronological order.
+    const anchor = ValueKey<String>('focused-diary-week');
+    Widget otherWeek(int i) => Padding(
+          padding: EdgeInsets.fromLTRB(horizontalPadding, 7, horizontalPadding, 7),
+          child: _weekCard(i),
+        );
+    return CustomScrollView(
+      key: ValueKey<int>(_focusRevision),
+      center: anchor,
+      slivers: [
+        if (destination > 0)
+          SliverList.builder(
+            itemCount: destination,
+            itemBuilder: (_, index) => otherWeek(destination - index - 1),
+          ),
+        SliverPadding(
+          key: anchor,
+          padding: EdgeInsets.fromLTRB(horizontalPadding, 8, horizontalPadding, 7),
+          sliver: SliverToBoxAdapter(child: _weekCard(destination, focus: focus)),
+        ),
+        if (destination + 1 < _weekGroups.length)
+          SliverList.builder(
+            itemCount: _weekGroups.length - destination - 1,
+            itemBuilder: (_, index) => otherWeek(destination + index + 1),
+          ),
+        const SliverToBoxAdapter(child: SizedBox(height: 28)),
+      ],
+    );
   }
 
   void _openEntryDetail(DiaryEntry entry) {
@@ -264,9 +537,7 @@ class _DiaryPageState extends State<DiaryPage> {
               child: Container(
                 decoration: const BoxDecoration(
                   color: Color(0xFFFFFCF7),
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(32),
-                  ),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(32)),
                 ),
                 child: SingleChildScrollView(
                   controller: scrollController,
@@ -302,7 +573,9 @@ class _DiaryPageState extends State<DiaryPage> {
                       ),
                       const SizedBox(height: 14),
                       switch (entry) {
-                        MealDiaryEntry(meal: final meal) => DiaryMealCard(meal: meal),
+                        MealDiaryEntry(meal: final meal) => DiaryMealCard(
+                            meal: meal,
+                          ),
                         ExerciseDiaryEntry(exercise: final exercise) => DiaryExerciseCard(exercise: exercise),
                       },
                     ],
@@ -330,11 +603,17 @@ class _DiaryPageState extends State<DiaryPage> {
             Positioned(
               top: 90,
               right: -34,
-              child: Opacity(opacity: 0.10, child: Icon(Icons.menu_book_rounded, size: 120, color: _green)),
+              child: Opacity(
+                opacity: 0.10,
+                child: Icon(Icons.menu_book_rounded, size: 120, color: _green),
+              ),
             ),
             Column(
               children: [
-                _topHeader(),
+                AnimatedSize(
+                  duration: const Duration(milliseconds: 150),
+                  child: _compactHeader ? _compactDiaryHeader() : _topHeader(),
+                ),
                 Expanded(
                   child: _isLoading
                       ? _loadingState()
@@ -343,30 +622,13 @@ class _DiaryPageState extends State<DiaryPage> {
                               offset: const Offset(0, -70),
                               child: _emptyState(),
                             )
-                          : RefreshIndicator(
-                              color: _green,
-                              backgroundColor: Colors.white,
-                              onRefresh: _loadData,
-                              child: ListView.separated(
-                                padding: EdgeInsets.fromLTRB(
-                                  horizontalPadding,
-                                  8,
-                                  horizontalPadding,
-                                  28,
-                                ),
-                                itemCount: _weekGroups.length,
-                                separatorBuilder: (_, __) => const SizedBox(height: 14),
-                                itemBuilder: (context, index) {
-                                  final group = _weekGroups[index];
-
-                                  return WeekExpansionCard(
-                                    group: group,
-                                    initiallyExpanded: index == 0,
-                                    isSharing: _sharingWeek == group.monday,
-                                    onShare: () => _shareWeek(group),
-                                    onEntryTap: _openEntryDetail,
-                                  );
-                                },
+                          : NotificationListener<ScrollNotification>(
+                              onNotification: _onDiaryScroll,
+                              child: RefreshIndicator(
+                                color: _green,
+                                backgroundColor: Colors.white,
+                                onRefresh: _loadData,
+                                child: _diaryList(horizontalPadding),
                               ),
                             ),
                 ),

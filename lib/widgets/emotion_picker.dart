@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/initial_capital_formatter.dart';
 import '../models/emotions.dart';
 import '../styles.dart';
 
@@ -25,33 +26,8 @@ class EmotionPicker extends StatefulWidget {
 }
 
 class _EmotionPickerState extends State<EmotionPicker> {
-  static const Map<String, List<String>> _sections = {
-    'Piacevoli': [
-      'Gioia',
-      'Orgoglio',
-    ],
-    'Affettive profonde': [
-      "Fame d'amore",
-      'Vuoto',
-      'Nostalgia',
-    ],
-    'Difficili': [
-      'Tristezza',
-      'Rabbia',
-      'Paura',
-      'Ansia',
-      'Disgusto',
-      'Frustrazione',
-      'Solitudine',
-    ],
-    'Miste o neutre': [
-      'Sorpresa',
-      'Imbarazzo / Vergogna',
-      'Invidia / Gelosia',
-      'Colpa / Rimorso',
-      'Apatia',
-    ],
-  };
+  static final _alphabeticalEmotions = List<EmotionItem>.of(kEmotions)
+    ..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()));
 
   void _toggle(String label) {
     if (widget.selected == label) {
@@ -78,6 +54,8 @@ class _EmotionPickerState extends State<EmotionPicker> {
           ),
         ),
         content: TextField(
+          textCapitalization: TextCapitalization.sentences,
+          inputFormatters: const [InitialCapitalFormatter()],
           controller: controller,
           autofocus: true,
           decoration: InputDecoration(
@@ -134,10 +112,6 @@ class _EmotionPickerState extends State<EmotionPicker> {
 
   @override
   Widget build(BuildContext context) {
-    final allSectionLabels = _sections.values.expand((e) => e).toSet();
-
-    final otherEmotions = kEmotions.where((e) => !allSectionLabels.contains(e.label)).toList(growable: false);
-
     final isCustom = widget.selected != null && !kEmotions.any((e) => e.label == widget.selected);
 
     return Container(
@@ -195,38 +169,30 @@ class _EmotionPickerState extends State<EmotionPicker> {
             ),
             const SizedBox(height: 18),
           ],
-          for (final entry in _sections.entries) ...[
-            _emotionSection(
-              title: entry.key,
-              labels: entry.value,
-            ),
-            const SizedBox(height: 18),
-          ],
-          if (otherEmotions.isNotEmpty) ...[
-            _sectionTitle('Altre'),
-            const SizedBox(height: 10),
-            Wrap(
-              spacing: DS.chipWrapSpacing,
-              runSpacing: DS.chipWrapRunSpacing,
-              children: [
-                for (final e in otherEmotions)
-                  _emotionChip(
-                    label: e.label,
-                    emoji: e.emoji,
-                  ),
-              ],
-            ),
-            const SizedBox(height: 18),
-          ],
-          if (isCustom) ...[
-            _sectionTitle('Personalizzata'),
-            const SizedBox(height: 10),
-            _emotionChip(
-              label: widget.selected!,
-              emoji: '•',
-            ),
-            const SizedBox(height: 18),
-          ],
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final minWidth = 125 * MediaQuery.textScalerOf(context).scale(1);
+              final twoColumns = constraints.maxWidth >= 2 * minWidth + DS.chipWrapSpacing;
+              final width = twoColumns ? (constraints.maxWidth - DS.chipWrapSpacing) / 2 : constraints.maxWidth;
+              return Wrap(
+                spacing: DS.chipWrapSpacing,
+                runSpacing: DS.chipWrapRunSpacing,
+                children: [
+                  for (final emotion in _alphabeticalEmotions)
+                    SizedBox(
+                      width: width,
+                      child: _emotionChip(label: emotion.label, emoji: emotion.emoji),
+                    ),
+                  if (isCustom)
+                    SizedBox(
+                      width: constraints.maxWidth,
+                      child: _emotionChip(label: widget.selected!, emoji: '•'),
+                    ),
+                ],
+              );
+            },
+          ),
+          const SizedBox(height: 18),
           Row(
             children: [
               Expanded(
@@ -278,45 +244,6 @@ class _EmotionPickerState extends State<EmotionPicker> {
             ],
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _emotionSection({
-    required String title,
-    required List<String> labels,
-  }) {
-    final emotions = kEmotions.where((e) => labels.contains(e.label)).toList(growable: false);
-
-    if (emotions.isEmpty) return const SizedBox.shrink();
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        _sectionTitle(title),
-        const SizedBox(height: 10),
-        Wrap(
-          spacing: DS.chipWrapSpacing,
-          runSpacing: DS.chipWrapRunSpacing,
-          children: [
-            for (final e in emotions)
-              _emotionChip(
-                label: e.label,
-                emoji: e.emoji,
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _sectionTitle(String title) {
-    return Text(
-      title,
-      style: TextStyle(
-        fontSize: 15,
-        fontWeight: FontWeight.w900,
-        color: DS.textPrimary.withValues(alpha: 0.92),
       ),
     );
   }
