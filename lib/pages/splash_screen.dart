@@ -1,3 +1,4 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -140,7 +141,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               radius: 42,
             ),
             const SizedBox(height: 34),
-            const Text(
+            Text(
               'Mi Ascolto',
               textAlign: TextAlign.center,
               style: TextStyle(
@@ -152,10 +153,10 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
               ),
             ),
             const SizedBox(height: 14),
-            const Padding(
+            Padding(
               padding: EdgeInsets.symmetric(horizontal: 12),
               child: Text(
-                'Ascolta il tuo corpo, segui le tue emozioni',
+                context.tr('Ascolta il tuo corpo, segui le tue emozioni'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 18,
@@ -202,7 +203,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text(
+                    Text(
                       'Mi Ascolto',
                       textAlign: TextAlign.left,
                       style: TextStyle(
@@ -214,8 +215,8 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                       ),
                     ),
                     const SizedBox(height: 12),
-                    const Text(
-                      'Ascolta il tuo corpo, segui le tue emozioni',
+                    Text(
+                      context.tr('Ascolta il tuo corpo, segui le tue emozioni'),
                       textAlign: TextAlign.left,
                       style: TextStyle(
                         fontSize: 17,

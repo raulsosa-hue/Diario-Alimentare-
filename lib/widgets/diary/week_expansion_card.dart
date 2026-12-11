@@ -1,3 +1,4 @@
+import '../../app_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../../repository/diary_repository.dart';
@@ -115,7 +116,7 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'SETTIMANA ${isoWeekNumber(monday)}',
+                            '${context.tr('SETTIMANA')} ${isoWeekNumber(monday)}',
                             style: const TextStyle(
                               fontSize: 22,
                               height: 1.05,
@@ -126,9 +127,9 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
                           ),
                           const SizedBox(height: 10),
                           Text(
-                            '${formatDiaryWeekRange(monday)} · '
-                            '${widget.group.days.length} ${diaryPlural(widget.group.days.length, 'giorno', 'giorni')} · '
-                            '$_eventsCount ${diaryPlural(_eventsCount, 'evento', 'eventi')}',
+                            '${formatDiaryWeekRange(monday, locale: AppLocale.of(context))} · '
+                            '${widget.group.days.length} ${context.tr(diaryPlural(widget.group.days.length, 'giorno', 'giorni'))} · '
+                            '$_eventsCount ${context.tr(diaryPlural(_eventsCount, 'evento', 'eventi'))}',
                             style: const TextStyle(
                               fontSize: 16,
                               height: 1.3,
@@ -216,7 +217,7 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          formatDiaryFullDay(day.day),
+                          formatDiaryFullDay(day.day, locale: AppLocale.of(context)),
                           style: const TextStyle(
                             fontSize: 21,
                             height: 1.1,
@@ -226,7 +227,7 @@ class _WeekExpansionCardState extends State<WeekExpansionCard> {
                         ),
                         const SizedBox(height: 7),
                         Text(
-                          diaryEventCountLabel(day.entries.length),
+                          diaryEventCountLabel(day.entries.length, locale: AppLocale.of(context)),
                           style: const TextStyle(
                             fontSize: 15,
                             fontWeight: FontWeight.w800,

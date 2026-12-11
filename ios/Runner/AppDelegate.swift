@@ -17,5 +17,22 @@ import UserNotifications
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let privacy = FlutterMethodChannel(
+      name: "it.raul.diarioAlimentare/privacy",
+      binaryMessenger: engineBridge.applicationRegistrar.messenger()
+    )
+    privacy.setMethodCallHandler { call, result in
+      guard call.method == "openPrivacyPolicy" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      guard let url = URL(string: "https://raulsosa-hue.github.io/Diario-Alimentare-/privacy-policy.html") else {
+        result(false)
+        return
+      }
+      UIApplication.shared.open(url, options: [:]) { opened in
+        result(opened)
+      }
+    }
   }
 }

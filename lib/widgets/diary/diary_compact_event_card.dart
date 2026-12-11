@@ -1,9 +1,11 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/exercise.dart';
 import '../../models/meal.dart';
 import '../../repository/diary_repository.dart';
 import '../../styles.dart';
+import '../../utils/layout_text.dart';
 import '../../utils/diary_formatters.dart';
 import 'diary_destructive_action.dart';
 import 'diary_phase_badge.dart';
@@ -30,9 +32,9 @@ class DiaryCompactEventCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final accentColor = _accentColor(entry);
-    final title = _title(entry);
+    final title = _title(entry, AppLocale.of(context));
     final time = formatDiaryTime(entry.dateTime);
-    final lines = _summaryLines(entry);
+    final lines = _summaryLines(entry, AppLocale.of(context));
 
     return Padding(
       padding: const EdgeInsets.only(top: 8),
@@ -85,7 +87,7 @@ class DiaryCompactEventCard extends StatelessWidget {
                           ),
                           const SizedBox(width: 10),
                           _SmallLabelBadge(
-                            label: _entryKind(entry),
+                            label: context.tr(_entryKind(entry)),
                             color: accentColor,
                           ),
                           const Spacer(),
@@ -123,7 +125,7 @@ class DiaryCompactEventCard extends StatelessWidget {
                         Padding(
                           padding: const EdgeInsets.only(bottom: 7),
                           child: _CompactInfoRow(
-                            label: line.label,
+                            label: context.tr(line.label),
                             value: line.value,
                             accentColor: _lineColor(line.label, accentColor),
                           ),
@@ -153,7 +155,7 @@ class DiaryCompactEventCard extends StatelessWidget {
                                 foregroundColor: const Color(0xFF315743),
                               ),
                               icon: const Icon(Icons.edit_outlined, size: 18),
-                              label: const Text('Modifica'),
+                              label: Text(context.tr('Modifica')),
                             ),
                           if (onDelete != null)
                             TextButton.icon(
@@ -165,7 +167,7 @@ class DiaryCompactEventCard extends StatelessWidget {
                                 Icons.delete_outline_rounded,
                                 size: 18,
                               ),
-                              label: const Text('Elimina'),
+                              label: Text(context.tr('Elimina')),
                             ),
                         ],
                       ),
@@ -244,7 +246,16 @@ class _CompactInfoRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SizedBox(
-          width: 62,
+          width: naturalTextWidth(
+                context,
+                label,
+                DS.bodyText.copyWith(
+                  fontSize: 11.2,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.45,
+                ),
+              ) +
+              23,
           child: Align(
             alignment: Alignment.centerLeft,
             child: DiaryPhaseBadge(label: label, accent: accentColor),
@@ -272,24 +283,25 @@ class _CompactLine {
   final String label;
   final String value;
 
-  const _CompactLine(this.label, this.value);
+  _CompactLine(this.label, this.value);
 }
 
-List<_CompactLine> _summaryLines(DiaryEntry entry) {
+List<_CompactLine> _summaryLines(DiaryEntry entry, AppLocale locale) {
   return switch (entry) {
-    MealDiaryEntry(meal: final meal) => _mealSummaryLines(meal),
+    MealDiaryEntry(meal: final meal) => _mealSummaryLines(meal, locale),
     ExerciseDiaryEntry(exercise: final exercise) => _exerciseSummaryLines(
         exercise,
+        locale,
       ),
   };
 }
 
-List<_CompactLine> _mealSummaryLines(Meal meal) {
+List<_CompactLine> _mealSummaryLines(Meal meal, AppLocale locale) {
   final beforeAfterLines = _beforeAfterPriorityLines(
-    emotionBefore: meal.emotionBefore,
+    emotionBefore: locale.choice(meal.emotionBefore, kind: AppChoice.emotion),
     intensityBefore: meal.emotionalIntensityBefore,
     thoughtBefore: meal.thoughtBefore,
-    emotionAfter: meal.emotionAfter,
+    emotionAfter: locale.choice(meal.emotionAfter, kind: AppChoice.emotion),
     intensityAfter: meal.emotionalIntensityAfter,
     thoughtAfter: meal.thoughtAfter,
   );
@@ -318,15 +330,18 @@ List<_CompactLine> _mealSummaryLines(Meal meal) {
     return [_CompactLine('SENSAZIONI', sensations)];
   }
 
-  return const [_CompactLine('EVENTO', 'Pasto registrato')];
+  return [_CompactLine('EVENTO', locale.text('Pasto registrato'))];
 }
 
-List<_CompactLine> _exerciseSummaryLines(Exercise exercise) {
+List<_CompactLine> _exerciseSummaryLines(Exercise exercise, AppLocale locale) {
   final beforeAfterLines = _beforeAfterPriorityLines(
-    emotionBefore: exercise.emotionBefore,
+    emotionBefore: locale.choice(
+      exercise.emotionBefore,
+      kind: AppChoice.emotion,
+    ),
     intensityBefore: exercise.emotionalIntensityBefore,
     thoughtBefore: exercise.thoughtBefore,
-    emotionAfter: exercise.emotionAfter,
+    emotionAfter: locale.choice(exercise.emotionAfter, kind: AppChoice.emotion),
     intensityAfter: exercise.emotionalIntensityAfter,
     thoughtAfter: exercise.thoughtAfter,
   );
@@ -335,19 +350,25 @@ List<_CompactLine> _exerciseSummaryLines(Exercise exercise) {
     return beforeAfterLines;
   }
 
-  final type = cleanDiaryValueOrNull(exercise.exerciseType);
+  final type = cleanDiaryValueOrNull(
+    locale.choice(exercise.exerciseType, kind: AppChoice.exercise),
+  );
   if (type != null) {
     return [
-      _CompactLine('ESERCIZIO', '$type · ${exercise.durationMinutes} min'),
+      _CompactLine('ESERCIZIO', exercise.durationMinutes > 0 ? '$type · ${exercise.durationMinutes} min' : type),
     ];
   }
 
-  final intention = cleanDiaryValueOrNull(exercise.intention);
+  final intention = cleanDiaryValueOrNull(
+    locale.choice(exercise.intention, kind: AppChoice.intention, keepDecoration: false),
+  );
   if (intention != null) {
     return [_CompactLine('PERCHÉ', intention)];
   }
 
-  final outcome = cleanDiaryValueOrNull(exercise.outcome);
+  final outcome = cleanDiaryValueOrNull(
+    locale.choice(exercise.outcome, kind: AppChoice.outcome, keepDecoration: false),
+  );
   if (outcome != null) {
     return [_CompactLine('ESITO', outcome)];
   }
@@ -357,7 +378,7 @@ List<_CompactLine> _exerciseSummaryLines(Exercise exercise) {
     return [_CompactLine('SENSAZIONI', sensations)];
   }
 
-  return const [_CompactLine('EVENTO', 'Esercizio registrato')];
+  return [_CompactLine('EVENTO', locale.text('Esercizio registrato'))];
 }
 
 List<_CompactLine> _beforeAfterPriorityLines({
@@ -420,10 +441,16 @@ String _emotionWithIntensity(String emotion, int? intensity) {
   return '$emotion · $intensity/10';
 }
 
-String _title(DiaryEntry entry) {
+String _title(DiaryEntry entry, AppLocale locale) {
   return switch (entry) {
-    MealDiaryEntry(meal: final meal) => cleanDiaryValueOrNull(meal.mealType) ?? 'Pasto',
-    ExerciseDiaryEntry(exercise: final exercise) => cleanDiaryValueOrNull(exercise.exerciseType) ?? 'Esercizio',
+    MealDiaryEntry(meal: final meal) => locale.text(
+        cleanDiaryValueOrNull(meal.mealType) ?? 'Pasto',
+      ),
+    ExerciseDiaryEntry(exercise: final exercise) => locale.choice(
+          cleanDiaryValueOrNull(exercise.exerciseType),
+          kind: AppChoice.exercise,
+        ) ??
+        locale.text('Esercizio'),
   };
 }
 

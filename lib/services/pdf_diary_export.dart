@@ -1,3 +1,5 @@
+import 'package:intl/date_symbol_data_local.dart';
+import '../app_locale.dart';
 import 'dart:typed_data';
 import 'dart:ui' show Color;
 
@@ -40,7 +42,6 @@ final _labelStyle = pw.TextStyle(
 // Mirrors DS.diaryFieldValue (14pt → 11pt)
 final _valueStyle = pw.TextStyle(fontSize: 11, color: _textDark);
 final _ndStyle = pw.TextStyle(fontSize: 11, color: _textNd);
-
 
 // Public API
 pw.Font? _cachedRegular;
@@ -113,6 +114,7 @@ pw.Widget _diaryPdfHeader({
   required pw.MemoryImage? mark,
   required String title,
   required DateTime monday,
+  required AppLocale locale,
 }) =>
     pw.Container(
       margin: const pw.EdgeInsets.only(bottom: 17),
@@ -138,7 +140,7 @@ pw.Widget _diaryPdfHeader({
                   style: pw.TextStyle(fontSize: 22, fontWeight: pw.FontWeight.bold, color: _textPrimary),
                 ),
                 pw.SizedBox(height: 3),
-                pw.Text(_pdfWeekPeriod(monday), style: _valueStyle),
+                pw.Text(_pdfWeekPeriod(monday, locale), style: _valueStyle),
               ],
             ),
           ),
@@ -151,20 +153,23 @@ Future<Uint8List> generateWeeklyDiaryPdf({
   required DateTime monday,
   required List<Meal> meals,
   required List<Exercise> exercises,
+  AppLocale locale = AppLocale.italian,
 }) async {
+  await initializeDateFormatting(locale.code);
   final fonts = await _loadFonts();
 
   final mark = await _loadBrandMark();
 
   final entries = <_FullEntry>[
-    for (final meal in meals) _fullMeal(meal),
-    for (final exercise in exercises) _fullExercise(exercise),
+    for (final meal in meals) _fullMeal(meal, locale),
+    for (final exercise in exercises) _fullExercise(exercise, locale),
   ]..sort((a, b) => a.dateTime.compareTo(b.dateTime));
 
   final doc = pw.Document();
   doc.addPage(
     pw.MultiPage(
       pageFormat: PdfPageFormat.a4,
+      margin: const pw.EdgeInsets.fromLTRB(44, 37, 44, 38),
       theme: pw.ThemeData.withFont(
         base: fonts.regular,
         bold: fonts.bold,
@@ -178,13 +183,10 @@ Future<Uint8List> generateWeeklyDiaryPdf({
         ),
       ),
       build: (_) => [
-        _diaryPdfHeader(mark: mark, title: 'Diario completo', monday: monday),
+        _diaryPdfHeader(mark: mark, title: locale.text('Diario completo'), monday: monday, locale: locale),
         for (var i = 0; i < entries.length; i++)
-          _fullEvent(entries[i], showDay: i == 0 ||
-            !_sameDay(entries[i - 1].dateTime, entries[i].dateTime)),
-        if (entries.isEmpty)
-          pw.Text('Nessun evento in questa settimana.', style: _valueStyle),
-
+          _fullEvent(entries[i], locale, showDay: i == 0 || !_sameDay(entries[i - 1].dateTime, entries[i].dateTime)),
+        if (entries.isEmpty) pw.Text(locale.text('Nessun evento in questa settimana.'), style: _valueStyle),
       ],
     ),
   );
@@ -234,8 +236,16 @@ const _briefWeekdays = [
   'Domenica',
 ];
 
-String _pdfWeekPeriod(DateTime monday) {
+String _pdfDay(DateTime day, AppLocale locale) =>
+    locale.code != 'it' ? locale.date(day) : '${_briefWeekdays[day.weekday - 1]} ${day.day} ${_briefMonths[day.month - 1]}';
+
+String _pdfWeekPeriod(DateTime monday, AppLocale locale) {
   final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+  if (locale.code != 'it') {
+    final start = locale.date(monday, skeleton: monday.year != sunday.year ? 'yMMMd' : 'MMMd');
+    final end = locale.date(sunday, skeleton: 'yMMMd');
+    return '$start – $end';
+  }
   String short(DateTime d) => '${d.day} ${_briefMonths[d.month - 1]}';
   if (monday.year != sunday.year) {
     return '${short(monday)} ${monday.year} – ${short(sunday)} ${sunday.year}';
@@ -254,85 +264,100 @@ Iterable<String> _briefFragments(String text) sync* {
   while (start < runes.length) {
     var end = start;
     var lines = 0;
+    var lastLine = start;
     var lastSpace = start;
-    while (end < runes.length && end - start < 320 && lines < 12) {
+    while (end < runes.length && end - start < 240 && lines < 5) {
       final rune = runes[end++];
-      if (rune == 10) lines++;
+      if (rune == 10) {
+        lines++;
+        lastLine = end;
+      }
       if (rune == 32 || rune == 10 || rune == 9) lastSpace = end;
     }
-    if (end < runes.length && lastSpace - start >= 80) end = lastSpace;
+    if (end < runes.length) {
+      if (lastLine - start >= 80 || lines == 5) {
+        end = lastLine;
+      } else if (lastSpace - start >= 80) {
+        end = lastSpace;
+      }
+    }
     yield String.fromCharCodes(runes, start, end);
     start = end;
   }
 }
 
-pw.Table _briefDayTable(DateTime day, List<BriefPdfEntry> entries) {
+pw.Table _briefDayTable(DateTime day, List<BriefPdfEntry> entries, AppLocale locale) {
   const subtleRule = pw.BorderSide(color: PdfColor.fromInt(0xFFDCE5DE), width: .55);
   const dayTint = PdfColor.fromInt(0xFFF0F5F1);
+  final rows = [
+    for (final entry in entries) ..._briefEntryContents(entry, locale),
+  ];
   return pw.Table(
     columnWidths: const {0: pw.FlexColumnWidth()},
     border: pw.TableBorder.symmetric(outside: subtleRule, inside: subtleRule),
     children: [
-      pw.TableRow(
-        decoration: const pw.BoxDecoration(color: dayTint),
-        children: [
-          pw.Padding(
-            padding: const pw.EdgeInsets.fromLTRB(13, 9, 13, 9),
-            child: pw.Text(
-              '${_briefWeekdays[day.weekday - 1]} ${day.day} ${_briefMonths[day.month - 1]}',
-              style: _headerStyle,
+      // A table row is indivisible: keep the heading with the first entry.
+      pw.TableRow(children: [
+        pw.Column(
+          crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+          children: [
+            pw.Container(
+              padding: const pw.EdgeInsets.fromLTRB(13, 9, 13, 9),
+              decoration: const pw.BoxDecoration(
+                color: dayTint,
+                border: pw.Border(bottom: subtleRule),
+              ),
+              child: pw.Text(_pdfDay(day, locale), style: _headerStyle),
             ),
-          ),
-        ],
-      ),
-      for (final entry in entries) ..._briefEntryRows(entry),
+            rows.first,
+          ],
+        ),
+      ]),
+      for (final row in rows.skip(1)) pw.TableRow(children: [row]),
     ],
   );
 }
 
-Iterable<pw.TableRow> _briefEntryRows(BriefPdfEntry entry) sync* {
+Iterable<pw.Widget> _briefEntryContents(BriefPdfEntry entry, AppLocale locale) sync* {
   final isFood = entry.kind == BriefPdfKind.food;
   final tone = isFood ? _mealAccent : _exerciseAccent;
   var first = true;
   for (final fragment in _briefFragments(entry.description)) {
-    yield pw.TableRow(
-      children: [
-        pw.Padding(
-          padding: const pw.EdgeInsets.symmetric(horizontal: 13, vertical: 8),
-          child: pw.Row(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.SizedBox(
-                width: 76,
-                child: first
-                    ? pw.Align(
-                        alignment: pw.Alignment.topLeft,
-                        child: pw.Container(
-                          padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                          decoration: pw.BoxDecoration(color: tone, borderRadius: pw.BorderRadius.circular(4)),
-                          child: pw.Text(isFood ? (entry.mealType ?? 'Alimenti') : 'Attività', style: _labelStyle),
-                        ),
-                      )
-                    : null,
-              ),
-              pw.Expanded(
-                child: pw.Padding(
-                  padding: const pw.EdgeInsets.only(top: 3),
-                  child: pw.Text(fragment, style: _valueStyle),
-                ),
-              ),
-              if (first && !isFood && entry.minutes != null) ...[
-                pw.SizedBox(width: 10),
-                pw.Container(
-                  padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: pw.BoxDecoration(color: tone, borderRadius: pw.BorderRadius.circular(4)),
-                  child: pw.Text('${entry.minutes} min', style: _labelStyle),
-                ),
-              ],
-            ],
+    yield pw.Padding(
+      padding:
+          first ? const pw.EdgeInsets.symmetric(horizontal: 13, vertical: 7) : const pw.EdgeInsets.symmetric(horizontal: 13, vertical: 2),
+      child: pw.Row(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          pw.SizedBox(
+            width: locale.code == 'it' ? 76 : 112,
+            child: first
+                ? pw.Align(
+                    alignment: pw.Alignment.topLeft,
+                    child: pw.Container(
+                      padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: pw.BoxDecoration(color: tone, borderRadius: pw.BorderRadius.circular(4)),
+                      child: pw.Text(isFood ? locale.text(entry.mealType ?? 'Alimenti') : locale.text('Attività'), style: _labelStyle),
+                    ),
+                  )
+                : null,
           ),
-        ),
-      ],
+          pw.Expanded(
+            child: pw.Padding(
+              padding: pw.EdgeInsets.only(top: first ? 3 : 0),
+              child: pw.Text(fragment, style: _valueStyle),
+            ),
+          ),
+          if (first && !isFood && entry.minutes != null) ...[
+            pw.SizedBox(width: 10),
+            pw.Container(
+              padding: const pw.EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+              decoration: pw.BoxDecoration(color: tone, borderRadius: pw.BorderRadius.circular(4)),
+              child: pw.Text('${entry.minutes} min', style: _labelStyle),
+            ),
+          ],
+        ],
+      ),
     );
     first = false;
   }
@@ -341,7 +366,9 @@ Iterable<pw.TableRow> _briefEntryRows(BriefPdfEntry entry) sync* {
 Future<Uint8List> generateWeeklyBriefPdf({
   required DateTime monday,
   required List<BriefPdfEntry> entries,
+  AppLocale locale = AppLocale.italian,
 }) async {
+  await initializeDateFormatting(locale.code);
   final fonts = await _loadFonts();
   final mark = await _loadBrandMark();
   final notes = entries.where((entry) => entry.description.trim().isNotEmpty).toList()..sort((a, b) => a.dateTime.compareTo(b.dateTime));
@@ -370,10 +397,10 @@ Future<Uint8List> generateWeeklyBriefPdf({
         ),
       ),
       build: (_) => [
-        _diaryPdfHeader(mark: mark, title: 'Alimenti e attività', monday: monday),
-        if (notes.isEmpty) pw.Text('Nessun alimento o attività annotati.'),
+        _diaryPdfHeader(mark: mark, title: locale.text('Alimenti e attività'), monday: monday, locale: locale),
+        if (notes.isEmpty) pw.Text(locale.text('Nessun alimento o attività annotati.')),
         for (final day in byDay.entries) ...[
-          _briefDayTable(day.key, day.value),
+          _briefDayTable(day.key, day.value, locale),
           pw.SizedBox(height: 12),
         ],
       ],
@@ -385,85 +412,79 @@ Future<Uint8List> generateWeeklyBriefPdf({
 // Presentation of saved entries in the complete PDF only.
 typedef _FullField = ({String label, String? value});
 typedef _FullEntry = ({
-  DateTime dateTime, String title, String meta, PdfColor tone,
-  List<_FullField> fields, List<_FullField> before, List<_FullField> after,
+  DateTime dateTime,
+  String title,
+  String meta,
+  PdfColor tone,
+  List<_FullField> fields,
+  List<_FullField> before,
+  List<_FullField> after,
 });
 typedef _FullLine = ({String? section, String? label, String value});
 
 _FullField _field(String label, String? value) => (label: label, value: value);
 
-String? _present(String? value) =>
-    value == null || value.trim().isEmpty ? null : value;
+String? _present(String? value) => value == null || value.trim().isEmpty ? null : value;
 
-String _clock(DateTime dt) =>
-    '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+String _clock(DateTime dt) => '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
 
-bool _sameDay(DateTime a, DateTime b) =>
-    a.year == b.year && a.month == b.month && a.day == b.day;
+bool _sameDay(DateTime a, DateTime b) => a.year == b.year && a.month == b.month && a.day == b.day;
 
-final _activityPrefix = RegExp(
-  r'^\s*[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}][\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u200D\uFE0E\uFE0F]*\s*',
-  unicode: true,
-);
-
-_FullField _emotion(String? emotion, int intensity) {
-  final name = _present(emotion);
+_FullField _emotion(String? emotion, int intensity, AppLocale locale) {
+  final name = _present(locale.choice(emotion, kind: AppChoice.emotion));
   if (name == null) {
-    return _field('Intensità emotiva', intensity > 0 ? '$intensity/10' : null);
+    return _field(locale.text('Intensità emotiva'), intensity > 0 ? '$intensity/10' : null);
   }
-  return _field('Emozione', intensity > 0 ? '$name · $intensity/10' : name);
+  return _field(locale.text('Emozione'), intensity > 0 ? '$name · $intensity/10' : name);
 }
 
-_FullEntry _fullMeal(Meal meal) {
+_FullEntry _fullMeal(Meal meal, AppLocale locale) {
   final clock = _clock(meal.dateTime);
   final start = _present(meal.startTime);
   final end = _present(meal.endTime);
-  final time = start == null
-      ? (end == null ? clock : '$clock · Fine: $end')
-      : (end == null ? start : '$start – $end');
+  final time = start == null ? (end == null ? clock : '$clock · ${locale.text('Fine')}: $end') : (end == null ? start : '$start – $end');
   return (
     dateTime: meal.dateTime,
-    title: _present(meal.mealType) ?? 'Pasto',
+    title: locale.text(_present(meal.mealType) ?? 'Pasto'),
     meta: time,
     tone: _mealAccent,
     fields: [
-      if (start != null && start != clock) _field('Voce delle', clock),
-      _field('Cosa mangiato', meal.whatEaten),
-      _field('Dove', meal.location),
-      _field('Con chi', meal.withWhom),
+      if (start != null && start != clock) _field(locale.text('Voce delle'), clock),
+      _field(locale.text('Cosa mangiato'), meal.whatEaten),
+      _field(locale.text('Dove'), meal.location),
+      _field(locale.text('Con chi'), meal.withWhom),
     ],
     before: [
-      _emotion(meal.emotionBefore, meal.emotionalIntensityBefore),
-      _field('Sensazioni', meal.bodySensationsBefore),
-      _field('Pensiero', meal.thoughtBefore),
+      _emotion(meal.emotionBefore, meal.emotionalIntensityBefore, locale),
+      _field(locale.text('Sensazioni'), meal.bodySensationsBefore),
+      _field(locale.text('Pensiero'), meal.thoughtBefore),
     ],
     after: [
-      _emotion(meal.emotionAfter, meal.emotionalIntensityAfter),
-      _field('Sensazioni', meal.bodySensationsAfter),
-      _field('Pensiero', meal.thoughtAfter),
+      _emotion(meal.emotionAfter, meal.emotionalIntensityAfter, locale),
+      _field(locale.text('Sensazioni'), meal.bodySensationsAfter),
+      _field(locale.text('Pensiero'), meal.thoughtAfter),
     ],
   );
 }
 
-_FullEntry _fullExercise(Exercise exercise) => (
-  dateTime: exercise.dateTime,
-  title: _present(exercise.exerciseType?.replaceFirst(_activityPrefix, '')) ??
-      'Attività',
-  meta: '${_clock(exercise.dateTime)} · ${exercise.durationMinutes} min',
-  tone: _exerciseAccent,
-  fields: [],
-  before: [
-    _field('Perché', exercise.intention),
-    _emotion(exercise.emotionBefore, exercise.emotionalIntensityBefore),
-    _field('Pensiero', exercise.thoughtBefore),
-  ],
-  after: [
-    _field('Esito', exercise.outcome),
-    _emotion(exercise.emotionAfter, exercise.emotionalIntensityAfter),
-    _field('Sensazioni', exercise.bodySensationsAfter),
-    _field('Pensiero', exercise.thoughtAfter),
-  ],
-);
+_FullEntry _fullExercise(Exercise exercise, AppLocale locale) => (
+      dateTime: exercise.dateTime,
+      title: _present(locale.choice(exercise.exerciseType, kind: AppChoice.exercise, keepDecoration: false)) ?? locale.text('Attività'),
+      meta: exercise.durationMinutes > 0 ? '${_clock(exercise.dateTime)} · ${exercise.durationMinutes} min' : _clock(exercise.dateTime),
+      tone: _exerciseAccent,
+      fields: [],
+      before: [
+        _field(locale.text('Perché'), locale.choice(exercise.intention, kind: AppChoice.intention, keepDecoration: false)),
+        _emotion(exercise.emotionBefore, exercise.emotionalIntensityBefore, locale),
+        _field(locale.text('Pensiero'), exercise.thoughtBefore),
+      ],
+      after: [
+        _field(locale.text('Esito'), locale.choice(exercise.outcome, kind: AppChoice.outcome, keepDecoration: false)),
+        _emotion(exercise.emotionAfter, exercise.emotionalIntensityAfter, locale),
+        _field(locale.text('Sensazioni'), exercise.bodySensationsAfter),
+        _field(locale.text('Pensiero'), exercise.thoughtAfter),
+      ],
+    );
 
 // Keep original line breaks near page boundaries whenever possible.
 Iterable<String> _fullFragments(String value) sync* {
@@ -474,7 +495,7 @@ Iterable<String> _fullFragments(String value) sync* {
     var lines = 0;
     var lastLine = start;
     var lastSpace = start;
-    while (end < chars.length && end - start < 600 && lines < 9) {
+    while (end < chars.length && end - start < 270 && lines < 4) {
       final char = chars[end++];
       if (char == 10) {
         lines++;
@@ -483,7 +504,7 @@ Iterable<String> _fullFragments(String value) sync* {
       if (char == 10 || char == 32 || char == 9) lastSpace = end;
     }
     if (end < chars.length) {
-      if (lastLine - start >= 80 || lines == 9) {
+      if (lastLine - start >= 80 || lines == 4) {
         end = lastLine;
       } else if (lastSpace - start >= 80) {
         end = lastSpace;
@@ -495,9 +516,7 @@ Iterable<String> _fullFragments(String value) sync* {
 }
 
 // Bound the height of each row so long notes continue on the next page.
-Iterable<_FullLine> _fullLines(
-  List<_FullField> fields, {String? section}
-) sync* {
+Iterable<_FullLine> _fullLines(List<_FullField> fields, {String? section}) sync* {
   for (final field in fields) {
     final value = _present(field.value);
     if (value == null) continue;
@@ -511,31 +530,30 @@ Iterable<_FullLine> _fullLines(
 }
 
 pw.Widget _fullLine(_FullLine line) => pw.Padding(
-  padding: const pw.EdgeInsets.fromLTRB(13, 3, 13, 3),
-  child: pw.Column(
-    crossAxisAlignment: pw.CrossAxisAlignment.start,
-    children: [
-      if (line.section != null) ...[
-        pw.SizedBox(height: 4),
-        pw.Text(line.section!, style: _headerStyle),
-        pw.SizedBox(height: 3),
-      ],
-      pw.RichText(
-        text: pw.TextSpan(children: [
-          if (line.label != null)
-            pw.TextSpan(text: '${line.label}: ', style: _labelStyle),
-          pw.TextSpan(text: line.value, style: _valueStyle),
-        ]),
+      padding: pw.EdgeInsets.fromLTRB(13, line.label == null ? 0 : 2, 13, line.label == null ? 0 : 2),
+      child: pw.Column(
+        crossAxisAlignment: pw.CrossAxisAlignment.start,
+        children: [
+          if (line.section != null) ...[
+            pw.SizedBox(height: 4),
+            pw.Text(line.section!, style: _headerStyle),
+            pw.SizedBox(height: 3),
+          ],
+          pw.RichText(
+            text: pw.TextSpan(children: [
+              if (line.label != null) pw.TextSpan(text: '${line.label}: ', style: _labelStyle),
+              pw.TextSpan(text: line.value, style: _valueStyle),
+            ]),
+          ),
+        ],
       ),
-    ],
-  ),
-);
+    );
 
-pw.Table _fullEvent(_FullEntry entry, {required bool showDay}) {
+pw.Table _fullEvent(_FullEntry entry, AppLocale locale, {required bool showDay}) {
   final lines = [
     ..._fullLines(entry.fields),
-    ..._fullLines(entry.before, section: 'Prima'),
-    ..._fullLines(entry.after, section: 'Dopo'),
+    ..._fullLines(entry.before, section: locale.text('Prima')),
+    ..._fullLines(entry.after, section: locale.text('Dopo')),
   ];
   final day = entry.dateTime;
   final titleParts = _fullFragments(entry.title).toList();
@@ -550,7 +568,7 @@ pw.Table _fullEvent(_FullEntry entry, {required bool showDay}) {
               pw.Padding(
                 padding: const pw.EdgeInsets.fromLTRB(0, 10, 0, 8),
                 child: pw.Text(
-                  '${_briefWeekdays[day.weekday - 1]} ${day.day} ${_briefMonths[day.month - 1]}',
+                  _pdfDay(day, locale),
                   style: _headerStyle,
                 ),
               )
@@ -568,8 +586,7 @@ pw.Table _fullEvent(_FullEntry entry, {required bool showDay}) {
                 ],
               ),
             ),
-            if (titleParts.length == 1 && lines.isNotEmpty)
-              _fullLine(lines.first),
+            if (titleParts.length == 1 && lines.isNotEmpty) _fullLine(lines.first),
           ],
         ),
       ]),
@@ -580,8 +597,7 @@ pw.Table _fullEvent(_FullEntry entry, {required bool showDay}) {
             child: pw.Text(part, style: _headerStyle),
           ),
         ]),
-      for (final line in lines.skip(titleParts.length == 1 ? 1 : 0))
-        pw.TableRow(children: [_fullLine(line)]),
+      for (final line in lines.skip(titleParts.length == 1 ? 1 : 0)) pw.TableRow(children: [_fullLine(line)]),
     ],
   );
 }

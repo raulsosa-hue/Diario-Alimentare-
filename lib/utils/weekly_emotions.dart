@@ -1,16 +1,9 @@
+import '../app_locale.dart';
 import '../models/emotions.dart';
 import '../repository/diary_repository.dart';
 
 final _spaces = RegExp(r'\s+');
 final _emojiPrefix = RegExp(r'^[\p{Extended_Pictographic}\uFE0F\u200D]+$', unicode: true);
-
-String _alphabeticalKey(String value) => value
-    .toLowerCase()
-    .replaceAll(RegExp('[àá]'), 'a')
-    .replaceAll(RegExp('[èé]'), 'e')
-    .replaceAll(RegExp('[ìí]'), 'i')
-    .replaceAll(RegExp('[òó]'), 'o')
-    .replaceAll(RegExp('[ùú]'), 'u');
 
 String? _selectionLabel(String? value) {
   final label = value?.trim().replaceAll(_spaces, ' ');
@@ -28,20 +21,23 @@ String? _selectionLabel(String? value) {
 
 typedef WeeklyEmotionLabels = ({List<String> before, List<String> after});
 
-List<String> _sortedLabels(Map<String, String> labels) => labels.values.toList()
-  ..sort((a, b) {
-    final order = _alphabeticalKey(a).compareTo(_alphabeticalKey(b));
-    return order != 0 ? order : a.toLowerCase().compareTo(b.toLowerCase());
-  });
+List<String> _sortedLabels(Map<String, String> labels, AppLocale locale) => labels.values.toList()..sort(locale.compareLabels);
 
 /// Keeps Prima and Dopo independent, with distinct labels within each phase.
-WeeklyEmotionLabels annotatedWeeklyEmotions(DiaryWeekGroup week) {
+WeeklyEmotionLabels annotatedWeeklyEmotions(
+  DiaryWeekGroup week, {
+  AppLocale locale = AppLocale.italian,
+}) {
   final beforeLabels = <String, String>{};
   final afterLabels = <String, String>{};
   void add(Map<String, String> labels, String? value) {
     final label = _selectionLabel(value);
     if (label == null) return;
-    labels.putIfAbsent(label.toLowerCase(), () => label);
+    final localizedChoice = locale.choice(value, kind: AppChoice.emotion, keepDecoration: false);
+    // Translate a confirmed persisted choice, not a custom entry that only
+    // happens to spell a catalog word.
+    final display = localizedChoice != value ? localizedChoice ?? label : label;
+    labels.putIfAbsent(display.toLowerCase(), () => display);
   }
 
   for (final day in week.days) {
@@ -55,5 +51,5 @@ WeeklyEmotionLabels annotatedWeeklyEmotions(DiaryWeekGroup week) {
     }
   }
 
-  return (before: _sortedLabels(beforeLabels), after: _sortedLabels(afterLabels));
+  return (before: _sortedLabels(beforeLabels, locale), after: _sortedLabels(afterLabels, locale));
 }

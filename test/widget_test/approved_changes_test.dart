@@ -137,8 +137,8 @@ void main() {
       await tester.ensureVisible(before);
       await tester.tap(before);
       await tester.pumpAndSettle();
-      expect(find.text('Emozioni prima'), findsOneWidget);
-      expect(find.byType(FilterChip), findsNWidgets(kEmotions.length));
+      expect(find.text('Emozione prima'), findsOneWidget);
+      expect(find.byType(EmotionChoiceButton), findsNWidgets(kEmotions.length));
       await tester.tap(find.textContaining('Ansia'));
       await tester.pumpAndSettle();
       expect(find.text('Ansia'), findsOneWidget);
@@ -151,12 +151,10 @@ void main() {
       await tester.ensureVisible(after);
       await tester.tap(after);
       await tester.pumpAndSettle();
-      expect(find.text('Emozioni dopo'), findsOneWidget);
-      expect(find.byType(FilterChip), findsNWidgets(kEmotions.length));
+      expect(find.text('Emozione dopo'), findsOneWidget);
+      expect(find.byType(EmotionChoiceButton), findsNWidgets(kEmotions.length));
       expect(
-        tester
-            .widgetList<FilterChip>(find.byType(FilterChip))
-            .where((chip) => chip.selected),
+        tester.widgetList<EmotionChoiceButton>(find.byType(EmotionChoiceButton)).where((chip) => chip.selected),
         isEmpty,
       );
     });
@@ -178,9 +176,7 @@ void main() {
           home: Builder(
             builder: (context) => Scaffold(
               body: TextButton(
-                onPressed: () =>
-                    Navigator.of(context)
-                        .push(MaterialPageRoute<void>(builder: (_) => page)),
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page)),
                 child: const Text('Apri esempio'),
               ),
             ),
@@ -240,16 +236,12 @@ void main() {
       final expected = [
         for (final emotion in kEmotions) '${emotion.emoji}  ${emotion.label}',
       ];
-      final alphabetical = List<EmotionItem>.of(kEmotions)
-        ..sort((a, b) => a.label.compareTo(b.label));
-      final actual = tester
-          .widgetList<FilterChip>(find.byType(FilterChip))
-          .map((chip) => (chip.label as Text).data)
-          .toList();
+      final alphabetical = List<EmotionItem>.of(kEmotions)..sort((a, b) => a.label.compareTo(b.label));
+      final actual =
+          tester.widgetList<EmotionChoiceButton>(find.byType(EmotionChoiceButton)).map((chip) => '${chip.emoji}  ${chip.label}').toList();
       expect(actual, unorderedEquals(expected));
       expect(actual, [
-        for (final emotion in alphabetical)
-          '${emotion.emoji}  ${emotion.label}',
+        for (final emotion in alphabetical) '${emotion.emoji}  ${emotion.label}',
       ]);
       for (final category in [
         'Piacevoli',
@@ -269,7 +261,7 @@ void main() {
       await tester.tap(find.text('Aggiungi'));
       await tester.pumpAndSettle();
       expect(selected, 'Senso di sollievo');
-      expect(find.text('•  Senso di sollievo'), findsOneWidget);
+      expect(find.text('Senso di sollievo'), findsOneWidget);
     },
   );
 }

@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:mi_ascolto/models/meal.dart';
 import 'package:mi_ascolto/pages/add_meal_page.dart';
+import 'package:mi_ascolto/utils/diary_formatters.dart';
+import 'package:mi_ascolto/widgets/diary/diary_form_common.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -44,6 +46,41 @@ void main() {
   }
 
   group('AddMealPage', () {
+    testWidgets('Avanti riporta in alto il pasto e conserva i dati', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await pumpAddMealPage(tester);
+      final scroll = find
+          .descendant(
+            of: find.byType(SingleChildScrollView),
+            matching: find.byType(Scrollable),
+          )
+          .first;
+      final where = textFieldWithHint('Dove sono?');
+      await tester.ensureVisible(where);
+      await tester.enterText(where, 'Casa');
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+      await tester.drag(scroll, const Offset(0, -425));
+      await tester.pumpAndSettle();
+      expect(
+        tester.state<ScrollableState>(scroll).position.pixels,
+        greaterThan(0),
+      );
+      await tester.tap(find.text('Avanti'));
+      await tester.pumpAndSettle();
+      expect(tester.state<ScrollableState>(scroll).position.pixels, 0);
+      await tester.ensureVisible(find.text('Tipo di pasto'));
+      expect(find.text('Tipo di pasto').hitTestable(), findsOneWidget);
+      await tester.tap(find.text('Indietro'));
+      await tester.pumpAndSettle();
+      expect(find.text('Casa'), findsOneWidget);
+    });
+
     testWidgets('mostra lo step Prima con i campi iniziali', (tester) async {
       await pumpAddMealPage(tester);
 
@@ -70,7 +107,7 @@ void main() {
       expect(find.byType(Slider), findsNothing);
       expect(find.text('Emozione'), findsOneWidget);
       expect(
-        textFieldWithHint('Che pensiero passa in questo momento?'),
+        textFieldWithHint('Che pensiero noto?'),
         findsOneWidget,
       );
     });
@@ -92,7 +129,7 @@ void main() {
       expect(find.text('Cosa mangio'), findsOneWidget);
       expect(textFieldWithHint('Descrivi il pasto...'), findsOneWidget);
 
-      expect(find.text(kMealTypes.first), findsOneWidget);
+      expect(find.text('Tipo di pasto'), findsOneWidget);
     });
 
     testWidgets('permette di cambiare il tipo di pasto', (tester) async {
@@ -100,15 +137,13 @@ void main() {
 
       await tapVisibleText(tester, 'Pasto');
 
-      expect(find.text(kMealTypes.first), findsOneWidget);
-
-      await tapVisibleText(tester, kMealTypes.first);
-
       expect(find.text('Tipo di pasto'), findsOneWidget);
 
-      final newMealType = kMealTypes.contains('Cena')
-          ? 'Cena'
-          : kMealTypes.last;
+      await tapVisibleText(tester, 'Tipo di pasto');
+
+      expect(find.text(kMealTypes.first), findsOneWidget);
+
+      final newMealType = kMealTypes.contains('Cena') ? 'Cena' : kMealTypes.last;
 
       await tapVisibleText(tester, newMealType, last: true);
 
@@ -148,7 +183,7 @@ void main() {
       expect(find.byType(Slider), findsNothing);
       expect(find.text('Emozione'), findsOneWidget);
       expect(
-        textFieldWithHint('Che pensiero rimane dopo il pasto?'),
+        textFieldWithHint('Che pensiero noto adesso?'),
         findsOneWidget,
       );
     });
@@ -159,6 +194,27 @@ void main() {
       await pumpAddMealPage(tester);
       await tapVisibleText(tester, 'Pasto');
       expect(find.text('Fine (facoltativa)'), findsOneWidget);
+    });
+
+    testWidgets('un pasto nuovo mostra l’ora del telefono, con la fine vuota', (tester) async {
+      final before = TimeOfDay.now();
+      await pumpAddMealPage(tester);
+      await tapVisibleText(tester, 'Pasto');
+      final boxes = tester.widgetList<EntryTimeBox>(find.byType(EntryTimeBox)).toList();
+      expect(boxes, hasLength(2));
+      expect(boxes.first.value, anyOf(formatTimeOfDay(before), formatTimeOfDay(TimeOfDay.now())));
+      expect(boxes.last.value, '--:--');
+    });
+
+    testWidgets('una riflessione in bozza resta chiusa e non implica un’intensità', (tester) async {
+      final draft = jsonEncode({'emotionsBefore': 'Rabbia', 'receptionBefore': 'easily'});
+      await pumpAddMealPage(tester, prefs: {'add_meal_draft_v1': draft});
+      expect(find.text('La accolgo facilmente'), findsNothing);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 0);
+      await tapVisibleText(tester, 'Riflessione sull’emozione');
+      expect(find.byIcon(Icons.radio_button_checked), findsOneWidget);
+      await tapVisibleText(tester, 'Riflessione sull’emozione');
+      expect(find.text('La accolgo facilmente'), findsNothing);
     });
 
     testWidgets('carica una bozza salvata da SharedPreferences', (
@@ -190,6 +246,8 @@ void main() {
       expect(find.text('Registra il momento del pasto.'), findsOneWidget);
       expect(find.text(mealType), findsOneWidget);
       expect(find.text('Yogurt e frutta'), findsOneWidget);
+      expect(find.text('20:30'), findsOneWidget);
+      expect(find.text('20:45'), findsOneWidget);
     });
   });
 }

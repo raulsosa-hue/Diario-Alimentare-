@@ -1,3 +1,4 @@
+import '../../app_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../../repository/diary_repository.dart';
@@ -94,7 +95,7 @@ class _DayExpansionCardState extends State<DayExpansionCard> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              formatDiaryFullDay(day),
+                              formatDiaryFullDay(day, locale: AppLocale.of(context)),
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
@@ -106,7 +107,7 @@ class _DayExpansionCardState extends State<DayExpansionCard> {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              diaryEventCountLabel(eventsCount),
+                              diaryEventCountLabel(eventsCount, locale: AppLocale.of(context)),
                               style: const TextStyle(
                                 fontSize: 15,
                                 fontWeight: FontWeight.w800,

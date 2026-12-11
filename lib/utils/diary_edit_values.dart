@@ -12,8 +12,7 @@ TimeOfDay? diaryEditTime(String value) {
   return TimeOfDay(hour: h, minute: min);
 }
 
-DateTime dateWithDiaryTime(DateTime date, TimeOfDay time) =>
-    DateTime(date.year, date.month, date.day, time.hour, time.minute);
+DateTime dateWithDiaryTime(DateTime date, TimeOfDay time) => DateTime(date.year, date.month, date.day, time.hour, time.minute);
 
 String? diaryEditText(TextEditingController field, String? original) {
   if (field.text == (original ?? '')) return original;
@@ -22,9 +21,7 @@ String? diaryEditText(TextEditingController field, String? original) {
 }
 
 String? diaryEditEmotion(String? displayedLabel, String? original) =>
-    displayedLabel == emotionLabelForEdit(original)
-    ? original
-    : buildEmotionStorageValue(displayedLabel);
+    displayedLabel == emotionLabelForEdit(original) ? original : buildEmotionStorageValue(displayedLabel);
 
 int diaryEditIntensity(
   String? label,
@@ -32,17 +29,14 @@ int diaryEditIntensity(
   String? original,
   int oldIntensity,
 ) {
-  if (label == emotionLabelForEdit(original) &&
-      intensity == oldIntensity.clamp(0, 10))
-    return oldIntensity;
+  if (label == emotionLabelForEdit(original) && intensity == oldIntensity.clamp(0, 10)) return oldIntensity;
   return label == null ? 0 : intensity.round();
 }
 
 String? diaryOptionLabel(String? stored, List<LabeledEmoji> options) {
   if (stored == null) return null;
   for (final item in options) {
-    if (stored == item.label || stored.trim().endsWith(' ${item.label}'))
-      return item.label;
+    if (stored == item.label || stored.trim().endsWith(' ${item.label}')) return item.label;
   }
   return null;
 }

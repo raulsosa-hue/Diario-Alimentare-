@@ -1,3 +1,4 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'package:flutter/material.dart';
 
 const diaryDestructiveColor = Color(0xFFA6292D);
@@ -16,7 +17,7 @@ Future<bool> confirmDiaryDestructiveAction(
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Annulla'),
+          child: Text(context.tr('Annulla')),
         ),
         TextButton(
           onPressed: () => Navigator.pop(dialogContext, true),

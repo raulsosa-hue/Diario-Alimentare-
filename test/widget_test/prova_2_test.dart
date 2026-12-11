@@ -83,7 +83,7 @@ void main() {
     await tapVisible(tester, find.text('PASTO'));
     final thought = find.widgetWithText(
       TextField,
-      'Che pensiero passa in questo momento?',
+      'Che pensiero noto?',
     );
     await tester.ensureVisible(thought);
     await tester.enterText(thought, 'volevo fermarmi un minuto.');
@@ -108,7 +108,8 @@ void main() {
     expect(meal.emotionBefore, isNull);
     expect(meal.emotionalIntensityBefore, 0);
     expect(meal.endTime, isEmpty);
-    expect(meal.timeLabel, matches(RegExp(r'^\d\d:\d\d$')));
+    expect(meal.startTime, matches(RegExp(r'^\d{2}:\d{2}$')));
+    expect(meal.mealType, isEmpty);
     expect(find.text('Un momento per ascoltarti'), findsOneWidget);
   });
 }

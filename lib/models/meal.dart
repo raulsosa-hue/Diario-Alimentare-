@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'base_model.dart';
+import 'emotion_reception.dart';
 
 /// Immutable domain model for a meal diary entry.
 ///
@@ -29,6 +30,7 @@ final class Meal implements BaseModel {
     this.bodySensationsBefore,
     this.emotionalIntensityBefore = 0,
     this.emotionBefore,
+    this.receptionBefore,
     this.thoughtBefore,
     required this.startTime,
     this.endTime = '',
@@ -36,10 +38,11 @@ final class Meal implements BaseModel {
     this.bodySensationsAfter,
     this.emotionalIntensityAfter = 0,
     this.emotionAfter,
+    this.receptionAfter,
     this.thoughtAfter,
-  }) : id = null,
-       createdAt = null,
-       updatedAt = null;
+  })  : id = null,
+        createdAt = null,
+        updatedAt = null;
 
   /// Internal constructor used by [fromMap] and [copyWith] to hydrate
   /// DB-managed fields that the public constructor intentionally hides.
@@ -54,6 +57,7 @@ final class Meal implements BaseModel {
     this.bodySensationsBefore,
     this.emotionalIntensityBefore = 0,
     this.emotionBefore,
+    this.receptionBefore,
     this.thoughtBefore,
     required this.startTime,
     required this.endTime,
@@ -61,6 +65,7 @@ final class Meal implements BaseModel {
     this.bodySensationsAfter,
     this.emotionalIntensityAfter = 0,
     this.emotionAfter,
+    this.receptionAfter,
     this.thoughtAfter,
   });
 
@@ -84,6 +89,7 @@ final class Meal implements BaseModel {
   final String? bodySensationsBefore;
   final int emotionalIntensityBefore; // 0–10
   final String? emotionBefore; // e.g. "😊  Gioia"
+  final EmotionReception? receptionBefore;
   final String? thoughtBefore;
 
   // --- During meal ---
@@ -97,6 +103,7 @@ final class Meal implements BaseModel {
   final String? bodySensationsAfter;
   final int emotionalIntensityAfter; // 0–10
   final String? emotionAfter; // e.g. "😊  Gioia"
+  final EmotionReception? receptionAfter;
   final String? thoughtAfter;
 
   // ---------------------------------------------------------------------------
@@ -111,6 +118,7 @@ final class Meal implements BaseModel {
     Object? bodySensationsBefore = absent,
     int? emotionalIntensityBefore,
     Object? emotionBefore = absent,
+    Object? receptionBefore = absent,
     Object? thoughtBefore = absent,
     String? startTime,
     String? endTime,
@@ -118,6 +126,7 @@ final class Meal implements BaseModel {
     Object? bodySensationsAfter = absent,
     int? emotionalIntensityAfter,
     Object? emotionAfter = absent,
+    Object? receptionAfter = absent,
     Object? thoughtAfter = absent,
   }) {
     return Meal._(
@@ -126,39 +135,21 @@ final class Meal implements BaseModel {
       updatedAt: updatedAt,
       dateTime: dateTime ?? this.dateTime,
       mealType: mealType ?? this.mealType,
-      location: identical(location, absent)
-          ? this.location
-          : location as String?,
-      withWhom: identical(withWhom, absent)
-          ? this.withWhom
-          : withWhom as String?,
-      bodySensationsBefore: identical(bodySensationsBefore, absent)
-          ? this.bodySensationsBefore
-          : bodySensationsBefore as String?,
-      emotionalIntensityBefore:
-          emotionalIntensityBefore ?? this.emotionalIntensityBefore,
-      emotionBefore: identical(emotionBefore, absent)
-          ? this.emotionBefore
-          : emotionBefore as String?,
-      thoughtBefore: identical(thoughtBefore, absent)
-          ? this.thoughtBefore
-          : thoughtBefore as String?,
+      location: identical(location, absent) ? this.location : location as String?,
+      withWhom: identical(withWhom, absent) ? this.withWhom : withWhom as String?,
+      bodySensationsBefore: identical(bodySensationsBefore, absent) ? this.bodySensationsBefore : bodySensationsBefore as String?,
+      emotionalIntensityBefore: emotionalIntensityBefore ?? this.emotionalIntensityBefore,
+      emotionBefore: identical(emotionBefore, absent) ? this.emotionBefore : emotionBefore as String?,
+      receptionBefore: identical(receptionBefore, absent) ? this.receptionBefore : receptionBefore as EmotionReception?,
+      thoughtBefore: identical(thoughtBefore, absent) ? this.thoughtBefore : thoughtBefore as String?,
       startTime: startTime ?? this.startTime,
       endTime: endTime ?? this.endTime,
-      whatEaten: identical(whatEaten, absent)
-          ? this.whatEaten
-          : whatEaten as String?,
-      bodySensationsAfter: identical(bodySensationsAfter, absent)
-          ? this.bodySensationsAfter
-          : bodySensationsAfter as String?,
-      emotionalIntensityAfter:
-          emotionalIntensityAfter ?? this.emotionalIntensityAfter,
-      emotionAfter: identical(emotionAfter, absent)
-          ? this.emotionAfter
-          : emotionAfter as String?,
-      thoughtAfter: identical(thoughtAfter, absent)
-          ? this.thoughtAfter
-          : thoughtAfter as String?,
+      whatEaten: identical(whatEaten, absent) ? this.whatEaten : whatEaten as String?,
+      bodySensationsAfter: identical(bodySensationsAfter, absent) ? this.bodySensationsAfter : bodySensationsAfter as String?,
+      emotionalIntensityAfter: emotionalIntensityAfter ?? this.emotionalIntensityAfter,
+      emotionAfter: identical(emotionAfter, absent) ? this.emotionAfter : emotionAfter as String?,
+      receptionAfter: identical(receptionAfter, absent) ? this.receptionAfter : receptionAfter as EmotionReception?,
+      thoughtAfter: identical(thoughtAfter, absent) ? this.thoughtAfter : thoughtAfter as String?,
     );
   }
 
@@ -179,6 +170,7 @@ final class Meal implements BaseModel {
       'body_sensations_before': bodySensationsBefore,
       'emotional_intensity_before': emotionalIntensityBefore,
       'emotion_before': emotionBefore,
+      'reception_before': receptionBefore?.storageKey,
       'thought_before': thoughtBefore,
       'start_time': startTime,
       'end_time': endTime,
@@ -186,6 +178,7 @@ final class Meal implements BaseModel {
       'body_sensations_after': bodySensationsAfter,
       'emotional_intensity_after': emotionalIntensityAfter,
       'emotion_after': emotionAfter,
+      'reception_after': receptionAfter?.storageKey,
       'thought_after': thoughtAfter,
     };
   }
@@ -193,28 +186,24 @@ final class Meal implements BaseModel {
   factory Meal.fromMap(Map<String, Object?> map) {
     return Meal._(
       id: map['id'] as int?,
-      createdAt: map['created_at'] == null
-          ? null
-          : DateTime.parse(map['created_at'] as String),
-      updatedAt: map['updated_at'] == null
-          ? null
-          : DateTime.parse(map['updated_at'] as String),
+      createdAt: map['created_at'] == null ? null : DateTime.parse(map['created_at'] as String),
+      updatedAt: map['updated_at'] == null ? null : DateTime.parse(map['updated_at'] as String),
       dateTime: DateTime.parse(map['date_time'] as String).toLocal(),
       mealType: (map['meal_type'] as String?) ?? 'Colazione',
       location: map['location'] as String?,
       withWhom: map['with_whom'] as String?,
       bodySensationsBefore: map['body_sensations_before'] as String?,
-      emotionalIntensityBefore:
-          (map['emotional_intensity_before'] as num?)?.toInt() ?? 0,
+      emotionalIntensityBefore: (map['emotional_intensity_before'] as num?)?.toInt() ?? 0,
       emotionBefore: map['emotion_before'] as String?,
+      receptionBefore: EmotionReception.parse(map['reception_before']),
       thoughtBefore: map['thought_before'] as String?,
       startTime: map['start_time'] as String,
       endTime: map['end_time'] as String,
       whatEaten: map['what_eaten'] as String?,
       bodySensationsAfter: map['body_sensations_after'] as String?,
-      emotionalIntensityAfter:
-          (map['emotional_intensity_after'] as num?)?.toInt() ?? 0,
+      emotionalIntensityAfter: (map['emotional_intensity_after'] as num?)?.toInt() ?? 0,
       emotionAfter: map['emotion_after'] as String?,
+      receptionAfter: EmotionReception.parse(map['reception_after']),
       thoughtAfter: map['thought_after'] as String?,
     );
   }
@@ -227,16 +216,11 @@ final class Meal implements BaseModel {
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      other is Meal &&
-          runtimeType == other.runtimeType &&
-          id == other.id &&
-          dateTime == other.dateTime &&
-          mealType == other.mealType;
+      other is Meal && runtimeType == other.runtimeType && id == other.id && dateTime == other.dateTime && mealType == other.mealType;
 
   @override
   int get hashCode => Object.hash(id, dateTime, mealType);
 
   @override
-  String toString() =>
-      'Meal(id: $id, mealType: $mealType, dateTime: $dateTime)';
+  String toString() => 'Meal(id: $id, mealType: $mealType, dateTime: $dateTime)';
 }

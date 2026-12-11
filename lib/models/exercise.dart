@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import 'base_model.dart';
+import 'emotion_reception.dart';
 
 /// Immutable domain model for an exercise diary entry.
 ///
@@ -20,11 +21,13 @@ final class Exercise implements BaseModel {
     this.intention,
     this.emotionalIntensityBefore = 0,
     this.emotionBefore,
+    this.receptionBefore,
     this.thoughtBefore,
     this.outcome,
     this.bodySensationsAfter,
     this.emotionalIntensityAfter = 0,
     this.emotionAfter,
+    this.receptionAfter,
     this.thoughtAfter,
   })  : id = null,
         createdAt = null,
@@ -42,11 +45,13 @@ final class Exercise implements BaseModel {
     this.intention,
     this.emotionalIntensityBefore = 0,
     this.emotionBefore,
+    this.receptionBefore,
     this.thoughtBefore,
     this.outcome,
     this.bodySensationsAfter,
     this.emotionalIntensityAfter = 0,
     this.emotionAfter,
+    this.receptionAfter,
     this.thoughtAfter,
   });
 
@@ -69,6 +74,7 @@ final class Exercise implements BaseModel {
   final String? intention; // e.g. "✅ Benessere / Energia"
   final int emotionalIntensityBefore; // 0–10
   final String? emotionBefore; // e.g. "😊  Gioia"
+  final EmotionReception? receptionBefore;
   final String? thoughtBefore;
 
   // --- After exercise ---
@@ -76,6 +82,7 @@ final class Exercise implements BaseModel {
   final String? bodySensationsAfter;
   final int emotionalIntensityAfter; // 0–10
   final String? emotionAfter; // e.g. "😊  Gioia"
+  final EmotionReception? receptionAfter;
   final String? thoughtAfter;
 
   // ---------------------------------------------------------------------------
@@ -89,11 +96,13 @@ final class Exercise implements BaseModel {
     Object? intention = absent,
     int? emotionalIntensityBefore,
     Object? emotionBefore = absent,
+    Object? receptionBefore = absent,
     Object? thoughtBefore = absent,
     Object? outcome = absent,
     Object? bodySensationsAfter = absent,
     int? emotionalIntensityAfter,
     Object? emotionAfter = absent,
+    Object? receptionAfter = absent,
     Object? thoughtAfter = absent,
   }) {
     return Exercise._(
@@ -106,11 +115,13 @@ final class Exercise implements BaseModel {
       intention: identical(intention, absent) ? this.intention : intention as String?,
       emotionalIntensityBefore: emotionalIntensityBefore ?? this.emotionalIntensityBefore,
       emotionBefore: identical(emotionBefore, absent) ? this.emotionBefore : emotionBefore as String?,
+      receptionBefore: identical(receptionBefore, absent) ? this.receptionBefore : receptionBefore as EmotionReception?,
       thoughtBefore: identical(thoughtBefore, absent) ? this.thoughtBefore : thoughtBefore as String?,
       outcome: identical(outcome, absent) ? this.outcome : outcome as String?,
       bodySensationsAfter: identical(bodySensationsAfter, absent) ? this.bodySensationsAfter : bodySensationsAfter as String?,
       emotionalIntensityAfter: emotionalIntensityAfter ?? this.emotionalIntensityAfter,
       emotionAfter: identical(emotionAfter, absent) ? this.emotionAfter : emotionAfter as String?,
+      receptionAfter: identical(receptionAfter, absent) ? this.receptionAfter : receptionAfter as EmotionReception?,
       thoughtAfter: identical(thoughtAfter, absent) ? this.thoughtAfter : thoughtAfter as String?,
     );
   }
@@ -131,11 +142,13 @@ final class Exercise implements BaseModel {
       'intention': intention,
       'emotional_intensity_before': emotionalIntensityBefore,
       'emotion_before': emotionBefore,
+      'reception_before': receptionBefore?.storageKey,
       'thought_before': thoughtBefore,
       'outcome': outcome,
       'body_sensations_after': bodySensationsAfter,
       'emotional_intensity_after': emotionalIntensityAfter,
       'emotion_after': emotionAfter,
+      'reception_after': receptionAfter?.storageKey,
       'thought_after': thoughtAfter,
     };
   }
@@ -151,11 +164,13 @@ final class Exercise implements BaseModel {
       intention: map['intention'] as String?,
       emotionalIntensityBefore: (map['emotional_intensity_before'] as num?)?.toInt() ?? 0,
       emotionBefore: map['emotion_before'] as String?,
+      receptionBefore: EmotionReception.parse(map['reception_before']),
       thoughtBefore: map['thought_before'] as String?,
       outcome: map['outcome'] as String?,
       bodySensationsAfter: map['body_sensations_after'] as String?,
       emotionalIntensityAfter: (map['emotional_intensity_after'] as num?)?.toInt() ?? 0,
       emotionAfter: map['emotion_after'] as String?,
+      receptionAfter: EmotionReception.parse(map['reception_after']),
       thoughtAfter: map['thought_after'] as String?,
     );
   }

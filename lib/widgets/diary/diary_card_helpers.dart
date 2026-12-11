@@ -1,3 +1,4 @@
+import '../../app_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../../styles.dart';
@@ -7,6 +8,7 @@ final _ndStyle = DS.diaryFieldValue.copyWith(color: DS.textNd);
 
 /// Shared card shell used by both DiaryMealCard and DiaryExerciseCard.
 Widget diaryCard({
+  AppLocale locale = AppLocale.italian,
   required Color color,
   required Color headerColor,
   required Color sectionBarColor,
@@ -30,11 +32,11 @@ Widget diaryCard({
         const SizedBox(height: 4),
         ...bodyFields,
         const SizedBox(height: 6),
-        diarySectionBar('Prima', color: sectionBarColor),
+        diarySectionBar(locale.text('Prima'), color: sectionBarColor),
         const SizedBox(height: 2),
         ...primaFields,
         const SizedBox(height: 6),
-        diarySectionBar('Dopo', color: sectionBarColor),
+        diarySectionBar(locale.text('Dopo'), color: sectionBarColor),
         const SizedBox(height: 2),
         ...dopoFields,
         const SizedBox(height: 10),
@@ -65,7 +67,7 @@ Widget diaryCardHeader(
           child: Text(dateTimeFormatted, style: DS.diaryCardHeaderText),
         ),
         const SizedBox(width: 8),
-        Text(typeLabel, style: DS.diaryCardHeaderText),
+        Flexible(child: Text(typeLabel, style: DS.diaryCardHeaderText)),
       ],
     ),
   );
@@ -91,9 +93,11 @@ Widget diaryFieldRow(String label, String? value) {
       children: [
         Text('$label: ', style: DS.diaryFieldLabel),
         Expanded(
-          child: Text(
-            hasValue ? value : 'N/D',
-            style: hasValue ? DS.diaryFieldValue : _ndStyle,
+          child: Builder(
+            builder: (context) => Text(
+              hasValue ? value : context.tr('N/D'),
+              style: hasValue ? DS.diaryFieldValue : _ndStyle,
+            ),
           ),
         ),
       ],
@@ -121,7 +125,8 @@ const _monthsFull = [
 ];
 
 /// Formats a DateTime for card headers, e.g. "Lun 23, 12:16".
-String formatDiaryCardDateTime(DateTime dt) {
+String formatDiaryCardDateTime(DateTime dt, {AppLocale locale = AppLocale.italian}) {
+  if (locale.code != 'it') return locale.date(dt, skeleton: 'MMMEd') + ', ' + twoDigit(dt.hour) + ':' + twoDigit(dt.minute);
   final wd = _weekdaysShort[dt.weekday - 1];
   return '$wd ${dt.day}, ${twoDigit(dt.hour)}:${twoDigit(dt.minute)}';
 }

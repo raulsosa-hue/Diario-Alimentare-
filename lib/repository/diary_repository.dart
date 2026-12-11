@@ -47,17 +47,14 @@ class DiaryRepository {
 
   DiaryRepository({DatabaseHelper? db}) : _db = db ?? DatabaseHelper.instance;
 
-  Future<bool> updateMeal(Meal meal) async =>
-      meal.id != null && await _db.updateMeal(meal) == 1;
+  Future<bool> updateMeal(Meal meal) async => meal.id != null && await _db.updateMeal(meal) == 1;
 
-  Future<bool> updateExercise(Exercise exercise) async =>
-      exercise.id != null && await _db.updateExercise(exercise) == 1;
+  Future<bool> updateExercise(Exercise exercise) async => exercise.id != null && await _db.updateExercise(exercise) == 1;
 
   Future<bool> deleteEntry(DiaryEntry entry) async {
     final affectedRows = switch (entry) {
       MealDiaryEntry(meal: Meal(id: final id?)) => await _db.deleteMeal(id),
-      ExerciseDiaryEntry(exercise: Exercise(id: final id?)) =>
-        await _db.deleteExercise(id),
+      ExerciseDiaryEntry(exercise: Exercise(id: final id?)) => await _db.deleteExercise(id),
       _ => 0,
     };
     return affectedRows == 1;
@@ -103,11 +100,11 @@ List<DiaryWeekGroup> buildDiaryWeekGroups(List<DiaryEntry> entries) {
     }
 
     final dayGroups = byDay.entries.map((dayEntry) {
-      final dayEntries = dayEntry.value
-        ..sort((a, b) => a.dateTime.compareTo(b.dateTime));
+      final dayEntries = dayEntry.value..sort((a, b) => a.dateTime.compareTo(b.dateTime));
 
       return DiaryDayGroup(day: dayEntry.key, entries: dayEntries);
-    }).toList()..sort((a, b) => a.day.compareTo(b.day));
+    }).toList()
+      ..sort((a, b) => a.day.compareTo(b.day));
 
     weekGroups.add(DiaryWeekGroup(monday: weekEntry.key, days: dayGroups));
   }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 class AppIconMark extends StatelessWidget {
+  static const brandGreen = Color(0xFF2F6F36);
   final double size;
   final double opacity;
   final bool withBackground;

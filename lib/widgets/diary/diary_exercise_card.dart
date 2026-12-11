@@ -1,3 +1,4 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../../models/exercise.dart';
@@ -10,33 +11,39 @@ class DiaryExerciseCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final locale = AppLocale.of(context);
     return diaryCard(
+      locale: locale,
       color: DS.diaryExerciseAccent,
       headerColor: DS.diaryExerciseHeader,
       sectionBarColor: DS.diaryExerciseSectionBar,
-      headerDateTime: formatDiaryCardDateTime(exercise.dateTime),
-      typeLabel: exercise.exerciseType ?? 'N/D',
-      bodyFields: [diaryFieldRow('Durata', '${exercise.durationMinutes} min')],
+      headerDateTime: formatDiaryCardDateTime(exercise.dateTime, locale: locale),
+      typeLabel: locale.choice(exercise.exerciseType, kind: AppChoice.exercise) ?? locale.text('N/D'),
+      bodyFields: [if (exercise.durationMinutes > 0) diaryFieldRow(context.tr('Durata'), '${exercise.durationMinutes} min')],
       primaFields: [
-        diaryFieldRow('Perché', exercise.intention),
-        diaryFieldRow('Emozione', exercise.emotionBefore),
+        diaryFieldRow(context.tr('Perché'), locale.choice(exercise.intention, kind: AppChoice.intention, keepDecoration: false)),
+        diaryFieldRow(context.tr('Emozione'), locale.choice(exercise.emotionBefore, kind: AppChoice.emotion)),
         if (exercise.emotionalIntensityBefore > 0)
           diaryFieldRow(
-            'Intensità emotiva',
+            context.tr('Intensità emotiva'),
             '${exercise.emotionalIntensityBefore}/10',
           ),
-        diaryFieldRow('Pensiero', exercise.thoughtBefore),
+        if (exercise.emotionBefore != null && exercise.receptionBefore != null)
+          diaryFieldRow(context.tr('Accoglienza'), locale.text(exercise.receptionBefore!.label)),
+        diaryFieldRow(context.tr('Pensiero'), exercise.thoughtBefore),
       ],
       dopoFields: [
-        diaryFieldRow('Esito', exercise.outcome),
-        diaryFieldRow('Sensazioni', exercise.bodySensationsAfter),
-        diaryFieldRow('Emozione', exercise.emotionAfter),
+        diaryFieldRow(context.tr('Esito'), locale.choice(exercise.outcome, kind: AppChoice.outcome, keepDecoration: false)),
+        diaryFieldRow(context.tr('Sensazioni'), exercise.bodySensationsAfter),
+        diaryFieldRow(context.tr('Emozione'), locale.choice(exercise.emotionAfter, kind: AppChoice.emotion)),
         if (exercise.emotionalIntensityAfter > 0)
           diaryFieldRow(
-            'Intensità emotiva',
+            context.tr('Intensità emotiva'),
             '${exercise.emotionalIntensityAfter}/10',
           ),
-        diaryFieldRow('Pensiero', exercise.thoughtAfter),
+        if (exercise.emotionAfter != null && exercise.receptionAfter != null)
+          diaryFieldRow(context.tr('Accoglienza'), locale.text(exercise.receptionAfter!.label)),
+        diaryFieldRow(context.tr('Pensiero'), exercise.thoughtAfter),
       ],
     );
   }

@@ -25,9 +25,9 @@ Exercise sampleExercise() {
 }
 
 Meal mealAt(
-    DateTime dateTime, {
-      String mealType = 'Pranzo',
-    }) {
+  DateTime dateTime, {
+  String mealType = 'Pranzo',
+}) {
   return Meal(
     dateTime: dateTime,
     mealType: mealType,
@@ -40,9 +40,9 @@ Meal mealAt(
 }
 
 Exercise exerciseAt(
-    DateTime dateTime, {
-      String exerciseType = '🏃 Corsa',
-    }) {
+  DateTime dateTime, {
+  String exerciseType = '🏃 Corsa',
+}) {
   return Exercise(
     dateTime: dateTime,
     exerciseType: exerciseType,

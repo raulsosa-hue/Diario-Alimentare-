@@ -1,3 +1,4 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../../repository/diary_repository.dart';
@@ -12,7 +13,7 @@ class WeeklyEmotionsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final labels = annotatedWeeklyEmotions(group);
+    final labels = annotatedWeeklyEmotions(group, locale: AppLocale.of(context));
     if (labels.before.isEmpty && labels.after.isEmpty) return const SizedBox.shrink();
 
     const color = Color(0xFF22312B);
@@ -28,24 +29,24 @@ class WeeklyEmotionsPanel extends StatelessWidget {
         collapsedTextColor: color,
         iconColor: color,
         collapsedIconColor: color,
-        title: const Text(
-          'Emozioni annotate',
+        title: Text(
+          context.tr('Emozioni annotate'),
           style: TextStyle(fontWeight: FontWeight.w700),
         ),
         expandedCrossAxisAlignment: CrossAxisAlignment.stretch,
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
         children: [
-          const Text(
-            'Prima e dopo i pasti e gli esercizi',
+          Text(
+            context.tr('Prima e dopo i pasti e gli esercizi'),
             style: TextStyle(color: Color(0xFF50645A), fontSize: 13),
           ),
           const SizedBox(height: 8),
-          if (labels.before.isNotEmpty) _EmotionPhase(title: 'PRIMA', labels: labels.before, accent: DS.diaryBeforeAccent),
+          if (labels.before.isNotEmpty) _EmotionPhase(title: context.tr('PRIMA'), labels: labels.before, accent: DS.diaryBeforeAccent),
           if (labels.before.isNotEmpty && labels.after.isNotEmpty) const SizedBox(height: 12),
-          if (labels.after.isNotEmpty) _EmotionPhase(title: 'DOPO', labels: labels.after, accent: DS.diaryAfterAccent),
+          if (labels.after.isNotEmpty) _EmotionPhase(title: context.tr('DOPO'), labels: labels.after, accent: DS.diaryAfterAccent),
           const SizedBox(height: 8),
-          const Text(
-            'Sono le emozioni che hai annotato, non un bilancio della settimana.',
+          Text(
+            context.tr('Sono le emozioni che hai annotato, non un bilancio della settimana.'),
             style: TextStyle(color: Color(0xFF50645A), fontSize: 13),
           ),
         ],

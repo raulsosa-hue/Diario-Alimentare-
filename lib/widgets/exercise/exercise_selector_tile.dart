@@ -26,28 +26,21 @@ class ExerciseSelectorTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        height: 58,
+        constraints: const BoxConstraints(minHeight: 58),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.86),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: Colors.black.withValues(alpha: 0.10),
-          ),
+          border: Border.all(color: Colors.black.withValues(alpha: 0.10)),
         ),
         child: Row(
           children: [
-            Icon(
-              icon,
-              color: accentColor,
-              size: 22,
-            ),
+            Icon(icon, color: accentColor, size: 22),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
                 hasValue ? value! : title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                softWrap: true,
                 style: TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w800,

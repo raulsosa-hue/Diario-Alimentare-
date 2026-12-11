@@ -1,3 +1,4 @@
+import '../app_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../widgets/common_buttons.dart';
@@ -51,15 +52,18 @@ String formatDiaryTime(DateTime dt) {
   return '${_two(dt.hour)}:${_two(dt.minute)}';
 }
 
-String formatDiaryFullDay(DateTime date) {
+String formatDiaryFullDay(DateTime date, {AppLocale locale = AppLocale.italian}) {
+  if (locale.code != 'it') return locale.date(date);
   final weekday = diaryWeekdaysFull[date.weekday - 1];
   final month = diaryMonthsFull[date.month - 1];
 
   return '$weekday ${date.day} $month';
 }
 
-String formatDiaryWeekRange(DateTime monday) {
-  final sunday = monday.add(const Duration(days: 6));
+String formatDiaryWeekRange(DateTime monday, {AppLocale locale = AppLocale.italian}) {
+  final sunday = DateTime(monday.year, monday.month, monday.day + 6);
+  if (locale.code != 'it')
+    return locale.date(monday, skeleton: monday.year != sunday.year ? 'yMMMd' : 'MMMd') + ' – ' + locale.date(sunday, skeleton: 'yMMMd');
 
   final startMonth = diaryMonthsFull[monday.month - 1];
   final endMonth = diaryMonthsFull[sunday.month - 1];
@@ -75,8 +79,8 @@ String diaryPlural(int count, String singular, String plural) {
   return count == 1 ? singular : plural;
 }
 
-String diaryEventCountLabel(int count) {
-  return count == 1 ? '1 evento' : '$count eventi';
+String diaryEventCountLabel(int count, {AppLocale locale = AppLocale.italian}) {
+  return '$count ${locale.text(count == 1 ? 'evento' : 'eventi')}';
 }
 
 int isoWeekNumber(DateTime date) {
@@ -100,7 +104,8 @@ String formatTimeOfDay(TimeOfDay? t) {
   return '${twoDigit(t.hour)}:${twoDigit(t.minute)}';
 }
 
-String formatPrettyDate(DateTime date) {
+String formatPrettyDate(DateTime date, {AppLocale locale = AppLocale.italian}) {
+  if (locale.code != 'it') return locale.date(date);
   const days = [
     'Lunedì',
     'Martedì',

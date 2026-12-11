@@ -1,3 +1,4 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show MethodChannel, PlatformException, MissingPluginException;
@@ -10,7 +11,51 @@ import 'add_meal_page.dart';
 import 'diary_page.dart';
 
 class HomePage extends StatelessWidget {
-  const HomePage({super.key});
+  const HomePage({super.key, this.selectedLocale, this.onLocaleSelected});
+
+  final Locale? Function()? selectedLocale;
+  final ValueChanged<Locale?>? onLocaleSelected;
+
+  static const _languageNames = <String, String>{
+    'it': 'Italiano',
+    'en': 'English',
+    'es': 'Español',
+    'fr': 'Français',
+  };
+
+  void _showLanguagePicker(BuildContext context) {
+    final active = selectedLocale?.call() ?? const Locale('it');
+    final label = context.tr('Lingua dell’app');
+    showModalBottomSheet<void>(
+      context: context,
+      useSafeArea: true,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheet) => SafeArea(
+        top: false,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(label, style: Theme.of(sheet).textTheme.titleLarge),
+              const SizedBox(height: 8),
+              for (final entry in _languageNames.entries)
+                ListTile(
+                  title: Text(entry.value),
+                  selected: active.languageCode == entry.key,
+                  trailing: active.languageCode == entry.key ? const Icon(Icons.check) : null,
+                  onTap: () {
+                    Navigator.of(sheet).pop();
+                    onLocaleSelected?.call(Locale(entry.key));
+                  },
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 
   static const Color _background = Color(0xFFFCFBF7);
 
@@ -40,7 +85,11 @@ class HomePage extends StatelessWidget {
     }
     if (!opened && context.mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossibile aprire l’informativa. Riprova.')),
+        SnackBar(
+          content: Text(
+            context.tr('Impossibile aprire l’informativa. Riprova.'),
+          ),
+        ),
       );
     }
   }
@@ -50,7 +99,7 @@ class HomePage extends StatelessWidget {
     final size = MediaQuery.of(context).size;
 
     final horizontalPadding = (size.width * 0.075).clamp(22.0, 32.0);
-    final topPadding = (size.height * 0.055).clamp(34.0, 58.0);
+    const topPadding = 2.0;
     final cardGap = (size.height * 0.023).clamp(15.0, 22.0);
 
     return Scaffold(
@@ -73,11 +122,13 @@ class HomePage extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    const _HomeHeader(),
-                    SizedBox(height: (size.height * 0.06).clamp(38.0, 60.0)),
+                    _HomeHeader(
+                      onLanguage: onLocaleSelected == null ? null : () => _showLanguagePicker(context),
+                    ),
+                    SizedBox(height: (size.height * 0.041).clamp(25.0, 38.0)),
                     _HomeActionCard(
-                      title: 'PASTO',
-                      subtitle: 'Mangia, senti e\nannota',
+                      title: context.tr('PASTO'),
+                      subtitle: context.tr('Mangia, senti e\nannota'),
                       icon: Icons.restaurant_rounded,
                       accentColor: _mealColor,
                       backgroundColor: _mealLight,
@@ -91,8 +142,8 @@ class HomePage extends StatelessWidget {
                     ),
                     SizedBox(height: cardGap),
                     _HomeActionCard(
-                      title: 'ESERCIZIO',
-                      subtitle: 'Allenati, senti e\nannota',
+                      title: context.tr('ESERCIZIO'),
+                      subtitle: context.tr('Muoviti, senti e annota'),
                       icon: Icons.directions_run_rounded,
                       accentColor: _exerciseColor,
                       backgroundColor: _exerciseLight,
@@ -106,8 +157,8 @@ class HomePage extends StatelessWidget {
                     ),
                     SizedBox(height: cardGap),
                     _HomeActionCard(
-                      title: 'DIARIO',
-                      subtitle: 'Attività, emozioni\ne pensieri',
+                      title: context.tr('DIARIO'),
+                      subtitle: context.tr('Attività, emozioni\ne pensieri'),
                       icon: Icons.menu_book_rounded,
                       accentColor: _diaryColor,
                       backgroundColor: _diaryLight,
@@ -117,14 +168,14 @@ class HomePage extends StatelessWidget {
                         );
                       },
                     ),
-                    if (!kIsWeb &&
-                        (defaultTargetPlatform == TargetPlatform.iOS ||
-                            defaultTargetPlatform == TargetPlatform.android)) ...[
+                    if (!kIsWeb && (defaultTargetPlatform == TargetPlatform.iOS || defaultTargetPlatform == TargetPlatform.android)) ...[
                       const SizedBox(height: 10),
                       TextButton(
                         onPressed: () => _openPrivacyPolicy(context),
-                        style: TextButton.styleFrom(foregroundColor: _greenDark),
-                        child: const Text('Informativa sulla privacy'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: _greenDark,
+                        ),
+                        child: Text(context.tr('Informativa sulla privacy')),
                       ),
                     ],
                   ],
@@ -139,7 +190,8 @@ class HomePage extends StatelessWidget {
 }
 
 class _HomeHeader extends StatelessWidget {
-  const _HomeHeader();
+  const _HomeHeader({this.onLanguage});
+  final VoidCallback? onLanguage;
 
   @override
   Widget build(BuildContext context) {
@@ -151,37 +203,49 @@ class _HomeHeader extends StatelessWidget {
     return Column(
       children: [
         Row(
+          mainAxisAlignment: MainAxisAlignment.end,
           children: [
-            const SizedBox(width: 48),
-            Expanded(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(
-                      'Mi Ascolto',
-                      textAlign: TextAlign.center,
-                      style: DS.pageTitle.copyWith(
-                        fontSize: titleSize,
-                        fontStyle: FontStyle.italic,
-                        fontWeight: FontWeight.w800,
-                        color: HomePage._greenDark,
-                        letterSpacing: 0.2,
-                      ),
-                    ),
-                    const SizedBox(width: 2),
-                    AppIconMark(size: 40, color: HomePage._greenDark),
-                  ],
+            const MindfulnessReminderButton(iconSize: 22),
+            if (onLanguage != null)
+              IconButton(
+                tooltip: context.tr('Lingua dell’app'),
+                icon: const Icon(Icons.language_rounded),
+                iconSize: 22,
+                constraints: const BoxConstraints.tightFor(
+                  width: 48,
+                  height: 48,
                 ),
+                color: HomePage._greenDark,
+                onPressed: onLanguage,
               ),
-            ),
-            const MindfulnessReminderButton(),
           ],
         ),
-        const SizedBox(height: 32),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Row(
+            key: const Key('home_brand'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                'Mi Ascolto',
+                style: DS.pageTitle.copyWith(
+                  fontSize: titleSize,
+                  fontStyle: FontStyle.italic,
+                  fontWeight: FontWeight.w800,
+                  color: HomePage._greenDark,
+                  letterSpacing: 0.2,
+                ),
+              ),
+              const SizedBox(width: 3),
+              const ExcludeSemantics(
+                child: AppIconMark(size: 40, color: AppIconMark.brandGreen),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 17),
         Text(
-          'Un momento per ascoltarti',
+          context.tr('Un momento per ascoltarti'),
           textAlign: TextAlign.center,
           style: DS.navLabel.copyWith(
             fontSize: subtitleSize,
@@ -246,9 +310,9 @@ class _HomeActionCardState extends State<_HomeActionCard> {
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 140),
           curve: Curves.easeOut,
-          height: cardHeight,
+          constraints: BoxConstraints(minHeight: cardHeight),
           width: double.infinity,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
           decoration: BoxDecoration(
             color: widget.backgroundColor,
             borderRadius: BorderRadius.circular(28),
@@ -297,8 +361,6 @@ class _HomeActionCardState extends State<_HomeActionCard> {
                   children: [
                     Text(
                       widget.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
                       style: DS.pageTitle.copyWith(
                         fontSize: titleFontSize,
                         fontWeight: FontWeight.w900,
@@ -310,12 +372,10 @@ class _HomeActionCardState extends State<_HomeActionCard> {
                     const SizedBox(height: 7),
                     Text(
                       widget.subtitle,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                       style: DS.navLabel.copyWith(
                         fontSize: subtitleFontSize,
                         height: 1.22,
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.w500,
                         color: HomePage._textDark,
                       ),
                     ),

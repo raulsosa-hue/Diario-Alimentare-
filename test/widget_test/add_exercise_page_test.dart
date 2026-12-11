@@ -40,6 +40,10 @@ void main() {
       expect(find.text('Gestire emozioni / Stress'), findsOneWidget);
       expect(find.text('Bruciare / Rimediare al cibo'), findsOneWidget);
       expect(find.text('Controllo / Punizione'), findsOneWidget);
+      for (final emoji in ['✅', '🧠', '⚠️', '❗']) {
+        expect(find.text(emoji), findsOneWidget);
+      }
+      expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
 
       expect(find.byType(Slider), findsNothing);
       expect(find.text('Emozione'), findsOneWidget);
@@ -75,7 +79,7 @@ void main() {
       );
 
       expect(find.text('Scegli esercizio'), findsOneWidget);
-      expect(find.text('20 min'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget);
 
       expect(
         find.text(
@@ -94,7 +98,7 @@ void main() {
       await tester.tap(find.text('Esercizio'));
       await tester.pumpAndSettle();
 
-      expect(find.text('20 min'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget);
 
       final addButton = find.byIcon(Icons.add_rounded).last;
 
@@ -104,8 +108,8 @@ void main() {
       await tester.tap(addButton, warnIfMissed: false);
       await tester.pumpAndSettle();
 
-      expect(find.text('25 min'), findsOneWidget);
-      expect(find.text('20 min'), findsNothing);
+      expect(find.text('5 min'), findsOneWidget);
+      expect(find.text('—'), findsNothing);
 
       final removeButton = find.byIcon(Icons.remove_rounded).last;
 
@@ -115,11 +119,11 @@ void main() {
       await tester.tap(removeButton, warnIfMissed: false);
       await tester.pumpAndSettle();
 
-      expect(find.text('20 min'), findsOneWidget);
-      expect(find.text('25 min'), findsNothing);
+      expect(find.text('—'), findsOneWidget);
+      expect(find.text('5 min'), findsNothing);
     });
 
-    testWidgets('la durata non scende sotto i 5 minuti', (tester) async {
+    testWidgets('la durata può restare non indicata', (tester) async {
       await tester.binding.setSurfaceSize(const Size(430, 932));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -128,7 +132,7 @@ void main() {
       await tester.tap(find.text('Esercizio'));
       await tester.pumpAndSettle();
 
-      expect(find.text('20 min'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget);
 
       final minusButton = find.byKey(const Key('exercise_duration_minus'));
 
@@ -140,7 +144,7 @@ void main() {
         await tester.pumpAndSettle();
       }
 
-      expect(find.text('5 min'), findsOneWidget);
+      expect(find.text('—'), findsOneWidget);
       expect(find.text('0 min'), findsNothing);
     });
 
@@ -152,7 +156,13 @@ void main() {
       await tester.tap(find.text('Esercizio'));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.text('Scegli esercizio'));
+      final selector = find.byKey(const Key('exercise_type_selector'));
+      expect(selector.hitTestable(), findsOneWidget);
+      final visual = tester.widget<Material>(find.ancestor(of: selector, matching: find.byType(Material)).first);
+      expect(visual.color, const Color(0xFFF9FCF7));
+      expect((visual.shape as RoundedRectangleBorder).side.width, 1.5);
+      expect(tester.getSize(selector).height, greaterThanOrEqualTo(50));
+      await tester.tap(selector);
       await tester.pumpAndSettle();
 
       expect(find.text('Tipo di esercizio'), findsOneWidget);
@@ -224,6 +234,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Dopo l’esercizio'), findsOneWidget);
+      expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
+      for (final emoji in ['✅', '😐', '⚠️', '❗']) {
+        expect(find.text(emoji), findsOneWidget);
+      }
       expect(
         find.text('Osserva cosa è cambiato dopo il movimento.'),
         findsOneWidget,

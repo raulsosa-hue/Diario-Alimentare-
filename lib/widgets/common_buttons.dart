@@ -1,3 +1,4 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../styles.dart';
@@ -12,17 +13,19 @@ String? nullIfEmpty(TextEditingController ctrl) {
 }
 
 /// Shows a floating error SnackBar for a failed save operation.
-void showSaveError(BuildContext context, Object error) {
+void showSaveError(BuildContext context, Object _) {
+  // User-facing text is localized and never exposes a raw platform error.
   ScaffoldMessenger.of(context).showSnackBar(
     SnackBar(
-      content: Text('Errore nel salvataggio: $error'),
+      content: Text('${context.tr('Errore nel salvataggio')}. ${context.tr('Riprova.')}'),
       behavior: SnackBarBehavior.floating,
     ),
   );
 }
 
 /// Formats a [DateTime] as "dd/MM/yyyy  HH:mm" for display.
-String formatDateTime(DateTime dt) {
+String formatDateTime(DateTime dt, {AppLocale locale = AppLocale.italian}) {
+  if (locale.code != 'it') return locale.date(dt, skeleton: 'yMd') + '\n' + twoDigit(dt.hour) + ':' + twoDigit(dt.minute);
   return '${twoDigit(dt.day)}/${twoDigit(dt.month)}/${dt.year}\n${twoDigit(dt.hour)}:${twoDigit(dt.minute)}';
 }
 
@@ -48,7 +51,7 @@ class SaveButton extends StatelessWidget {
       child: FilledButton.icon(
         onPressed: onPressed,
         icon: const Icon(Icons.save),
-        label: const Text('Salva', style: DS.buttonPrimary),
+        label: Text(context.tr('Salva'), style: DS.buttonPrimary),
         style: FilledButton.styleFrom(
           padding: const EdgeInsets.symmetric(vertical: 16),
           shape: RoundedRectangleBorder(
@@ -84,7 +87,7 @@ class ChangeDateTimeButton extends StatelessWidget {
               const Icon(Icons.calendar_month, size: 26),
               const SizedBox(width: 10),
               Text(
-                'Cambia data/ora',
+                context.tr('Cambia data/ora'),
                 style: DS.bodyTextBold.copyWith(color: Colors.teal.shade700),
               ),
             ],

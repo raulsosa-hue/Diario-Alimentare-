@@ -1,3 +1,4 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'package:flutter/material.dart';
 import '../styles.dart';
 
@@ -43,14 +44,14 @@ class MindfulnessCard extends StatelessWidget {
                 ),
                 children: [
                   TextSpan(
-                    text: 'Suggerimento: ',
+                    text: context.tr('Suggerimento: '),
                     style: DS.bodyText.copyWith(
                       fontWeight: FontWeight.w800,
                       color: DS.textPrimary,
                       height: 1.35,
                     ),
                   ),
-                  TextSpan(text: suggestion),
+                  TextSpan(text: context.tr(suggestion)),
                 ],
               ),
             ),

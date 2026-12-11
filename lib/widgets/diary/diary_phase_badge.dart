@@ -20,8 +20,7 @@ class DiaryPhaseBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+        softWrap: true,
         style: DS.bodyText.copyWith(
           fontSize: 11.2,
           height: 1,

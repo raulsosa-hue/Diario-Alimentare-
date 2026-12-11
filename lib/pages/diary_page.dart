@@ -1,3 +1,4 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
@@ -40,7 +41,10 @@ class _DiaryPageState extends State<DiaryPage> {
 
   static bool _sameSavedEntry(DiaryEntry a, DiaryEntry b) => switch ((a, b)) {
         (MealDiaryEntry(meal: final first), MealDiaryEntry(meal: final second)) => first.id != null && first.id == second.id,
-        (ExerciseDiaryEntry(exercise: final first), ExerciseDiaryEntry(exercise: final second)) =>
+        (
+          ExerciseDiaryEntry(exercise: final first),
+          ExerciseDiaryEntry(exercise: final second),
+        ) =>
           first.id != null && first.id == second.id,
         _ => false,
       };
@@ -60,13 +64,13 @@ class _DiaryPageState extends State<DiaryPage> {
             Align(
               alignment: Alignment.centerLeft,
               child: IconButton(
-                tooltip: 'Indietro',
+                tooltip: context.tr('Indietro'),
                 onPressed: () => Navigator.of(context).pop(),
                 icon: const Icon(Icons.arrow_back_rounded),
               ),
             ),
-            const Text(
-              'Diario',
+            Text(
+              context.tr('Diario'),
               style: TextStyle(
                 fontSize: 21,
                 fontWeight: FontWeight.w800,
@@ -95,7 +99,7 @@ class _DiaryPageState extends State<DiaryPage> {
         children: [
           SizedBox(
             width: double.infinity,
-            height: 44,
+            height: 48,
             child: Stack(
               alignment: Alignment.center,
               children: [
@@ -110,29 +114,35 @@ class _DiaryPageState extends State<DiaryPage> {
                     ),
                   ),
                 ),
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: const [
-                    Text(
-                      'Mi Ascolto',
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w600,
-                        fontStyle: FontStyle.italic,
-                        color: _green,
-                        letterSpacing: 0.2,
-                      ),
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 48),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Mi Ascolto',
+                          style: TextStyle(
+                            fontSize: 28,
+                            fontWeight: FontWeight.w600,
+                            fontStyle: FontStyle.italic,
+                            color: _green,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                        SizedBox(width: 1),
+                        AppIconMark(size: 40, color: AppIconMark.brandGreen),
+                      ],
                     ),
-                    SizedBox(width: 1),
-                    AppIconMark(size: 40, color: _green),
-                  ],
+                  ),
                 ),
               ],
             ),
           ),
           const SizedBox(height: 18),
-          const Text(
-            'Diario',
+          Text(
+            context.tr('Diario'),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 25,
@@ -142,8 +152,8 @@ class _DiaryPageState extends State<DiaryPage> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
-            'Rileggi i tuoi momenti con calma',
+          Text(
+            context.tr('Rileggi i tuoi momenti con calma'),
             textAlign: TextAlign.center,
             style: TextStyle(
               fontSize: 16,
@@ -192,8 +202,8 @@ class _DiaryPageState extends State<DiaryPage> {
                 ),
               ),
               const SizedBox(height: 18),
-              const Text(
-                'Nessuna registrazione',
+              Text(
+                context.tr('Nessuna registrazione'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 22,
@@ -202,8 +212,10 @@ class _DiaryPageState extends State<DiaryPage> {
                 ),
               ),
               const SizedBox(height: 8),
-              const Text(
-                'Quando salverai un pasto o un esercizio, lo ritroverai qui organizzato per settimane e giorni.',
+              Text(
+                context.tr(
+                  'Quando salverai un pasto o un esercizio, lo ritroverai qui organizzato per settimane e giorni.',
+                ),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 15,
@@ -272,29 +284,33 @@ class _DiaryPageState extends State<DiaryPage> {
     final choice = await showDialog<_DiaryExport>(
       context: context,
       builder: (context) => SimpleDialog(
-        title: const Text('Esporta settimana in PDF'),
+        title: Text(context.tr('Esporta settimana in PDF')),
         children: [
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, _DiaryExport.brief),
-            child: const ListTile(
+            child: ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('Alimenti e attività'),
+              title: Text(context.tr('Alimenti e attività')),
               subtitle: Text(
-                'Cosa hai mangiato e tipo e durata dell’attività. Senza pensieri o emozioni.',
+                context.tr(
+                  'Cosa hai mangiato e tipo e durata dell’attività. Senza pensieri o emozioni.',
+                ),
               ),
             ),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context, _DiaryExport.complete),
-            child: const ListTile(
+            child: ListTile(
               contentPadding: EdgeInsets.zero,
-              title: Text('Diario completo'),
-              subtitle: Text('Include anche pensieri, emozioni ed esercizi.'),
+              title: Text(context.tr('Diario completo')),
+              subtitle: Text(
+                context.tr('Include anche pensieri, emozioni ed esercizi.'),
+              ),
             ),
           ),
           SimpleDialogOption(
             onPressed: () => Navigator.pop(context),
-            child: const Text('Annulla'),
+            child: Text(context.tr('Annulla')),
           ),
         ],
       ),
@@ -307,6 +323,7 @@ class _DiaryPageState extends State<DiaryPage> {
       final entries = group.days.expand((day) => day.entries);
       final monday = group.monday;
       final date = '${monday.year}_${twoDigit(monday.month)}_${twoDigit(monday.day)}';
+      final locale = AppLocale.of(context);
       final String filename;
       final Uint8List pdf;
 
@@ -326,7 +343,14 @@ class _DiaryPageState extends State<DiaryPage> {
                 ));
               }
             case ExerciseDiaryEntry(exercise: final exercise):
-              final type = briefActivityName(exercise.exerciseType ?? '');
+              final type = locale
+                      .choice(
+                        exercise.exerciseType,
+                        kind: AppChoice.exercise,
+                        keepDecoration: false,
+                      )
+                      ?.trim() ??
+                  '';
               if (type.isNotEmpty) {
                 summary.add((
                   dateTime: exercise.dateTime,
@@ -340,20 +364,27 @@ class _DiaryPageState extends State<DiaryPage> {
         }
         if (summary.isEmpty) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
+            SnackBar(
               content: Text(
-                'Non ci sono alimenti o attività da esportare questa settimana.',
+                context.tr(
+                  'Non ci sono alimenti o attività da esportare questa settimana.',
+                ),
               ),
             ),
           );
           return;
         }
-        filename = 'alimenti_e_attivita_$date.pdf';
-        pdf = await generateWeeklyBriefPdf(monday: monday, entries: summary);
+        filename = '${locale.text('alimenti_e_attivita')}_$date.pdf';
+        pdf = await generateWeeklyBriefPdf(
+          monday: monday,
+          entries: summary,
+          locale: locale,
+        );
       } else {
-        filename = 'diario_$date.pdf';
+        filename = '${locale.text('diario')}_$date.pdf';
         pdf = await generateWeeklyDiaryPdf(
           monday: monday,
+          locale: locale,
           meals: entries.whereType<MealDiaryEntry>().map((entry) => entry.meal).toList(),
           exercises: entries.whereType<ExerciseDiaryEntry>().map((entry) => entry.exercise).toList(),
         );
@@ -364,7 +395,9 @@ class _DiaryPageState extends State<DiaryPage> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Errore durante la creazione del PDF')),
+        SnackBar(
+          content: Text(context.tr('Errore durante la creazione del PDF')),
+        ),
       );
     } finally {
       if (mounted) setState(() => _sharingWeek = null);
@@ -375,12 +408,13 @@ class _DiaryPageState extends State<DiaryPage> {
     if (_isDeletingEntry) return;
     _isDeletingEntry = true;
     try {
-      final kind = entry is MealDiaryEntry ? 'pasto' : 'esercizio';
       final confirmed = await confirmDiaryDestructiveAction(
         context,
-        title: 'Eliminare questo $kind?',
-        message: 'Solo questo evento sarà eliminato dal Diario.',
-        actionLabel: 'Elimina',
+        title: context.tr(
+          entry is MealDiaryEntry ? 'Eliminare questo pasto?' : 'Eliminare questo esercizio?',
+        ),
+        message: context.tr('Solo questo evento sarà eliminato dal Diario.'),
+        actionLabel: context.tr('Elimina'),
       );
       if (!mounted || !confirmed) return;
 
@@ -392,7 +426,9 @@ class _DiaryPageState extends State<DiaryPage> {
     } catch (_) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossibile eliminare questo evento.')),
+        SnackBar(
+          content: Text(context.tr('Impossibile eliminare questo evento.')),
+        ),
       );
     } finally {
       _isDeletingEntry = false;
@@ -431,7 +467,7 @@ class _DiaryPageState extends State<DiaryPage> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Modifiche salvate')));
+      ).showSnackBar(SnackBar(content: Text(context.tr('Modifiche salvate'))));
     } finally {
       _isEditingEntry = false;
     }
@@ -477,11 +513,20 @@ class _DiaryPageState extends State<DiaryPage> {
 
   Widget _diaryList(double horizontalPadding) {
     final focus = _focusedEntry;
-    final destination = focus == null ? -1 : _weekGroups.indexWhere((group) => group.monday == mondayOf(focus.dateTime));
+    final destination = focus == null
+        ? -1
+        : _weekGroups.indexWhere(
+            (group) => group.monday == mondayOf(focus.dateTime),
+          );
 
     if (destination < 0 || focus == null) {
       return ListView.separated(
-        padding: EdgeInsets.fromLTRB(horizontalPadding, 8, horizontalPadding, 28),
+        padding: EdgeInsets.fromLTRB(
+          horizontalPadding,
+          8,
+          horizontalPadding,
+          28,
+        ),
         itemCount: _weekGroups.length,
         separatorBuilder: (_, __) => const SizedBox(height: 14),
         itemBuilder: (_, index) => _weekCard(index),
@@ -506,8 +551,15 @@ class _DiaryPageState extends State<DiaryPage> {
           ),
         SliverPadding(
           key: anchor,
-          padding: EdgeInsets.fromLTRB(horizontalPadding, 8, horizontalPadding, 7),
-          sliver: SliverToBoxAdapter(child: _weekCard(destination, focus: focus)),
+          padding: EdgeInsets.fromLTRB(
+            horizontalPadding,
+            8,
+            horizontalPadding,
+            7,
+          ),
+          sliver: SliverToBoxAdapter(
+            child: _weekCard(destination, focus: focus),
+          ),
         ),
         if (destination + 1 < _weekGroups.length)
           SliverList.builder(
@@ -553,8 +605,8 @@ class _DiaryPageState extends State<DiaryPage> {
                         ),
                       ),
                       const SizedBox(height: 18),
-                      const Text(
-                        'Dettaglio evento',
+                      Text(
+                        context.tr('Dettaglio evento'),
                         style: TextStyle(
                           fontSize: 27,
                           fontWeight: FontWeight.w900,
@@ -562,8 +614,8 @@ class _DiaryPageState extends State<DiaryPage> {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        'Qui trovi tutte le informazioni salvate',
+                      Text(
+                        context.tr('Qui trovi tutte le informazioni salvate'),
                         textAlign: TextAlign.center,
                         style: TextStyle(
                           fontSize: 15,
@@ -610,9 +662,15 @@ class _DiaryPageState extends State<DiaryPage> {
             ),
             Column(
               children: [
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 150),
-                  child: _compactHeader ? _compactDiaryHeader() : _topHeader(),
+                AnimatedSwitcher(
+                  duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 220),
+                  transitionBuilder: (child, animation) => FadeTransition(opacity: animation, child: child),
+                  // Resize to the incoming header before fading; never clip the logo.
+                  layoutBuilder: (current, _) => current ?? const SizedBox.shrink(),
+                  child: KeyedSubtree(
+                    key: ValueKey(_compactHeader),
+                    child: _compactHeader ? _compactDiaryHeader() : _topHeader(),
+                  ),
                 ),
                 Expanded(
                   child: _isLoading

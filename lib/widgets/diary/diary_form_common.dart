@@ -1,12 +1,16 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'package:flutter/material.dart';
 import '../../utils/initial_capital_formatter.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../utils/diary_formatters.dart';
+import '../../utils/layout_text.dart';
 import '../app_icon_mark.dart';
 import '../common_buttons.dart';
 import '../emotion_picker.dart';
 import 'diary_destructive_action.dart';
+
+export 'entry_thought_icon.dart';
 
 class EntryFormColors {
   static const Color pageBg = Color(0xFFFCFAF5);
@@ -27,6 +31,13 @@ class EntryFormColors {
   static const Color bluePanel = Color(0xFFD6E8F8);
 
   static const Color border = Color(0xFFF0E2C3);
+
+  static Color onAccent(Color background) {
+    final luminance = background.computeLuminance();
+    if (1.05 / (luminance + 0.05) >= 4.5) return Colors.white;
+    final darkContrast = (luminance + 0.05) / (textDark.computeLuminance() + 0.05);
+    return darkContrast >= 4.5 ? textDark : Colors.black;
+  }
 
   static Color accent(int step) {
     if (step == 0) return orange;
@@ -53,11 +64,11 @@ class EntryDraftTools {
   static Future<void> discard(BuildContext context, String draftKey) async {
     final confirm = await confirmDiaryDestructiveAction(
       context,
-      title: 'Scartare questa bozza?',
-      message:
-          'I dati di questa registrazione andranno persi. '
-          'Il Diario non cambia.',
-      actionLabel: 'Scarta bozza',
+      title: context.tr('Scartare questa bozza?'),
+      message: context.tr(
+        'I dati di questa registrazione andranno persi. Il Diario non cambia.',
+      ),
+      actionLabel: context.tr('Scarta bozza'),
     );
     if (!confirm || !context.mounted) return;
 
@@ -73,7 +84,7 @@ class EntryDraftTools {
     } catch (_) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Impossibile scartare la bozza.')),
+        SnackBar(content: Text(context.tr('Impossibile scartare la bozza.'))),
       );
     }
   }
@@ -296,7 +307,10 @@ class EntryDateTimePicker {
                           const SizedBox(width: 10),
                           Expanded(
                             child: Text(
-                              formatPrettyDate(tempDate),
+                              formatPrettyDate(
+                                tempDate,
+                                locale: AppLocale.of(context),
+                              ),
                               style: TextStyle(
                                 fontSize: 17,
                                 fontWeight: FontWeight.w900,
@@ -367,7 +381,7 @@ class EntryDateTimePicker {
                                   fontWeight: FontWeight.w800,
                                 ),
                               ),
-                              child: const Text('Annulla'),
+                              child: Text(context.tr('Annulla')),
                             ),
                           ),
                         ),
@@ -391,7 +405,7 @@ class EntryDateTimePicker {
                                   fontWeight: FontWeight.w900,
                                 ),
                               ),
-                              child: const Text('Continua'),
+                              child: Text(context.tr('Continua')),
                             ),
                           ),
                         ),
@@ -425,14 +439,14 @@ class EntryEmotionSheet {
       final lower = title.toLowerCase();
 
       if (lower.contains('prima')) {
-        return 'Se ti va, scegli l’emozione che senti più vicina.';
+        return context.tr('Se ti va, scegli l’emozione che senti più vicina.');
       }
 
       if (lower.contains('dopo')) {
-        return 'Se ti va, scegli l’emozione che senti ora.';
+        return context.tr('Se ti va, scegli l’emozione che senti ora.');
       }
 
-      return 'Se ti va, scegli l’emozione che senti adesso.';
+      return context.tr('Se ti va, scegli l’emozione che senti adesso.');
     }
 
     await showModalBottomSheet<void>(
@@ -447,8 +461,7 @@ class EntryEmotionSheet {
           minChildSize: 0.45,
           maxChildSize: 0.92,
           builder: (context, scrollController) {
-            final bottomSafe = MediaQuery.of(context).padding.bottom;
-
+            final largeText = MediaQuery.textScalerOf(context).scale(22) > 30;
             return SafeArea(
               top: false,
               child: Container(
@@ -472,47 +485,37 @@ class EntryEmotionSheet {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 48,
-                            height: 48,
-                            decoration: BoxDecoration(
-                              color: softColor,
-                              borderRadius: BorderRadius.circular(16),
+                          if (!largeText)
+                            Container(
+                              width: 48,
+                              height: 48,
+                              decoration: BoxDecoration(
+                                color: softColor,
+                                borderRadius: BorderRadius.circular(16),
+                              ),
+                              child: Icon(
+                                Icons.mood_rounded,
+                                color: accentColor,
+                                size: 26,
+                              ),
                             ),
-                            child: Icon(
-                              Icons.mood_rounded,
-                              color: accentColor,
-                              size: 26,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  title,
-                                  style: TextStyle(
-                                    fontSize: 22,
-                                    height: 1.12,
-                                    fontWeight: FontWeight.w900,
-                                    color: textDark,
-                                  ),
+                          if (!largeText) const SizedBox(width: 12),
+                          if (largeText)
+                            const Spacer()
+                          else
+                            Expanded(
+                              child: Text(
+                                context.tr(title),
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  height: 1.12,
+                                  fontWeight: FontWeight.w900,
+                                  color: textDark,
                                 ),
-                                const SizedBox(height: 6),
-                                Text(
-                                  subtitleForTitle(title),
-                                  style: TextStyle(
-                                    fontSize: 14.5,
-                                    height: 1.35,
-                                    fontWeight: FontWeight.w500,
-                                    color: textMuted,
-                                  ),
-                                ),
-                              ],
+                              ),
                             ),
-                          ),
                           IconButton(
+                            tooltip: context.tr('Chiudi'),
                             onPressed: () => Navigator.of(sheetContext).pop(),
                             icon: Icon(
                               Icons.close_rounded,
@@ -523,40 +526,18 @@ class EntryEmotionSheet {
                       ),
                     ),
                     Expanded(
-                      child: ListView(
-                        controller: scrollController,
-                        padding: EdgeInsets.fromLTRB(
-                          18,
-                          4,
-                          18,
-                          bottomSafe + 38,
-                        ),
-                        children: [
-                          Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: TextButton(
-                              style: TextButton.styleFrom(
-                                foregroundColor: textDark,
-                              ),
-                              onPressed: () {
-                                onChanged(null);
-                                Navigator.of(sheetContext).pop();
-                              },
-                              child: const Text('Non so ancora'),
-                            ),
-                          ),
-                          const SizedBox(height: 4),
-                          EmotionPicker(
-                            selected: selected,
-                            selectedColor: accentColor.withValues(alpha: 0.16),
-                            accentColor: accentColor,
-                            softColor: softColor,
-                            onChanged: (value) {
-                              onChanged(value);
-                              Navigator.of(sheetContext).pop();
-                            },
-                          ),
-                        ],
+                      child: EmotionPicker(
+                        selected: selected,
+                        selectedColor: accentColor.withValues(alpha: 0.16),
+                        accentColor: accentColor,
+                        softColor: softColor,
+                        scrollController: scrollController,
+                        sheetHeading: largeText ? context.tr(title) : null,
+                        sheetSubtitle: subtitleForTitle(title),
+                        onChanged: (value) {
+                          onChanged(value);
+                          Navigator.of(sheetContext).pop();
+                        },
                       ),
                     ),
                   ],
@@ -592,7 +573,7 @@ class EntryFormHeader extends StatelessWidget {
       children: [
         SizedBox(
           width: double.infinity,
-          height: 44,
+          height: 48,
           child: Stack(
             alignment: Alignment.center,
             children: [
@@ -607,8 +588,8 @@ class EntryFormHeader extends StatelessWidget {
                   ),
                 ),
               ),
-              Transform.translate(
-                offset: const Offset(6, 0),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 48),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: Row(
@@ -620,12 +601,12 @@ class EntryFormHeader extends StatelessWidget {
                           fontSize: 28,
                           fontWeight: FontWeight.w600,
                           fontStyle: FontStyle.italic,
-                          color: accentColor,
+                          color: AppIconMark.brandGreen,
                           letterSpacing: 0.2,
                         ),
                       ),
                       const SizedBox(width: 2),
-                      AppIconMark(size: 40, color: accentColor),
+                      AppIconMark(size: 40, color: AppIconMark.brandGreen),
                     ],
                   ),
                 ),
@@ -688,9 +669,11 @@ class EntryFormStepper extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.fromLTRB(18, 22, 18, 8),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (int i = 0; i < steps.length; i++) ...[
             Expanded(
+              flex: 7,
               child: _stepItem(
                 index: i,
                 label: steps[i].label,
@@ -708,13 +691,12 @@ class EntryFormStepper extends StatelessWidget {
     final active = currentStep > beforeStep;
 
     return Expanded(
+      flex: 2,
       child: Container(
         height: 2,
-        margin: const EdgeInsets.only(bottom: 24),
+        margin: const EdgeInsets.only(top: 18),
         decoration: BoxDecoration(
-          color: active
-              ? accentColor.withValues(alpha: 0.55)
-              : Colors.black.withValues(alpha: 0.10),
+          color: active ? accentColor.withValues(alpha: 0.55) : Colors.black.withValues(alpha: 0.10),
           borderRadius: BorderRadius.circular(99),
         ),
       ),
@@ -729,54 +711,61 @@ class EntryFormStepper extends StatelessWidget {
     final active = currentStep == index;
     final done = currentStep > index;
 
-    final color = active || done
-        ? accentColor
-        : textMuted.withValues(alpha: 0.55);
+    final color = active || done ? accentColor : textMuted;
 
-    return GestureDetector(
-      onTap: () => onStepTap(index),
-      behavior: HitTestBehavior.opaque,
-      child: Column(
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            width: 38,
-            height: 38,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: active ? accentColor : const Color(0xFFF0ECE3),
-              boxShadow: active
-                  ? [
-                      BoxShadow(
-                        color: accentColor.withValues(alpha: 0.24),
-                        blurRadius: 14,
-                        offset: const Offset(0, 6),
-                      ),
-                    ]
-                  : null,
+    return Semantics(
+      button: true,
+      selected: active,
+      child: GestureDetector(
+        onTap: () => onStepTap(index),
+        behavior: HitTestBehavior.opaque,
+        child: Column(
+          children: [
+            AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: active ? accentColor : const Color(0xFFF0ECE3),
+                boxShadow: active
+                    ? [
+                        BoxShadow(
+                          color: accentColor.withValues(alpha: 0.24),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
+                        ),
+                      ]
+                    : null,
+              ),
+              child: Center(
+                child: done
+                    ? const Icon(
+                        Icons.check_rounded,
+                        color: EntryFormColors.textDark,
+                        size: 21,
+                      )
+                    : active
+                        ? Icon(
+                            icon,
+                            color: EntryFormColors.onAccent(accentColor),
+                            size: 21,
+                          )
+                        : Icon(icon, color: color, size: 21),
+              ),
             ),
-            child: Center(
-              child: done
-                  ? const Icon(
-                      Icons.check_rounded,
-                      color: Colors.white,
-                      size: 21,
-                    )
-                  : active
-                  ? Icon(icon, color: Colors.white, size: 21)
-                  : Icon(icon, color: color, size: 21),
+            const SizedBox(height: 7),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: active ? FontWeight.w800 : FontWeight.w700,
+                color: color,
+              ),
             ),
-          ),
-          const SizedBox(height: 7),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: active ? FontWeight.w800 : FontWeight.w700,
-              color: color,
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -825,9 +814,43 @@ class EntrySetupCard extends StatelessWidget {
             InkWell(
               onTap: onDateTap,
               borderRadius: BorderRadius.circular(24),
-              child: Row(
-                children: [
-                  Container(
+              child: LayoutBuilder(
+                builder: (context, bounds) {
+                  final dateLabel = formatDateTime(
+                    dateTime,
+                    locale: AppLocale.of(context),
+                  );
+                  final changeLabel = context.tr('Cambia');
+                  final dateStyle = TextStyle(
+                    fontSize: 18,
+                    height: 1.15,
+                    fontWeight: FontWeight.w800,
+                    color: textDark,
+                  );
+                  final changeStyle = TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: accentColor,
+                  );
+                  double widthOf(String text, TextStyle style) {
+                    final painter = TextPainter(
+                      text: TextSpan(text: text, style: style),
+                      textDirection: Directionality.of(context),
+                      textScaler: MediaQuery.textScalerOf(context),
+                    )..layout();
+                    final width = painter.width;
+                    painter.dispose();
+                    return width;
+                  }
+
+                  final dateWidth = widthOf(dateLabel, dateStyle);
+                  final changeWidth = widthOf(changeLabel, changeStyle) + 40;
+                  final date = Text(
+                    dateLabel,
+                    style: dateStyle,
+                    softWrap: true,
+                  );
+                  final calendar = Container(
                     width: 56,
                     height: 56,
                     decoration: BoxDecoration(
@@ -839,20 +862,8 @@ class EntrySetupCard extends StatelessWidget {
                       color: accentColor,
                       size: 25,
                     ),
-                  ),
-                  const SizedBox(width: 18),
-                  Expanded(
-                    child: Text(
-                      formatDateTime(dateTime),
-                      style: TextStyle(
-                        fontSize: 18,
-                        height: 1.15,
-                        fontWeight: FontWeight.w800,
-                        color: textDark,
-                      ),
-                    ),
-                  ),
-                  Container(
+                  );
+                  final change = Container(
                     padding: const EdgeInsets.symmetric(
                       horizontal: 20,
                       vertical: 13,
@@ -862,15 +873,45 @@ class EntrySetupCard extends StatelessWidget {
                       borderRadius: BorderRadius.circular(22),
                     ),
                     child: Text(
-                      'Cambia',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: accentColor,
-                      ),
+                      changeLabel,
+                      style: changeStyle,
+                      textAlign: TextAlign.center,
+                      softWrap: true,
                     ),
-                  ),
-                ],
+                  );
+                  final minDate = dateLabel.split(' ').map((word) => widthOf(word, dateStyle)).fold<double>(0, (a, b) => a > b ? a : b);
+                  if (bounds.maxWidth >= 86 + minDate + changeWidth) {
+                    return Row(
+                      children: [
+                        calendar,
+                        const SizedBox(width: 18),
+                        Expanded(child: date),
+                        const SizedBox(width: 8),
+                        change,
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (bounds.maxWidth >= 68 + dateWidth)
+                        Row(
+                          children: [
+                            calendar,
+                            const SizedBox(width: 12),
+                            Expanded(child: date),
+                          ],
+                        )
+                      else
+                        date,
+                      const SizedBox(height: 8),
+                      Align(
+                        alignment: AlignmentDirectional.centerEnd,
+                        child: change,
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
             ...children,
@@ -956,7 +997,7 @@ class EntrySuggestionCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Suggerimento',
+                  context.tr('Suggerimento'),
                   style: TextStyle(
                     fontSize: 15,
                     height: 1.15,
@@ -966,7 +1007,7 @@ class EntrySuggestionCard extends StatelessWidget {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  suggestion,
+                  context.tr(suggestion),
                   style: TextStyle(
                     fontSize: 15,
                     height: 1.35,
@@ -1066,8 +1107,8 @@ class EntryGuidedPanel extends StatelessWidget {
                         title,
                         style: TextStyle(
                           fontSize: 22,
-                          height: 1.08,
-                          fontWeight: FontWeight.w900,
+                          height: 1.12,
+                          fontWeight: FontWeight.w700,
                           color: textDark,
                         ),
                       ),
@@ -1094,7 +1135,9 @@ class EntryGuidedPanel extends StatelessWidget {
               children: [
                 if (showWritingHint) ...[
                   Text(
-                    'Scrivi solo quello che ti va. Puoi lasciare il resto vuoto.',
+                    context.tr(
+                      'Scrivi solo quello che ti va. Puoi lasciare il resto vuoto.',
+                    ),
                     style: TextStyle(
                       color: textMuted,
                       height: 1.35,
@@ -1116,7 +1159,7 @@ class EntryGuidedPanel extends StatelessWidget {
 class EntrySmallLabel extends StatelessWidget {
   final String text;
 
-  const EntrySmallLabel(this.text, {super.key});
+  EntrySmallLabel(this.text, {super.key});
 
   @override
   Widget build(BuildContext context) {
@@ -1124,7 +1167,7 @@ class EntrySmallLabel extends StatelessWidget {
       text,
       style: const TextStyle(
         fontSize: 17,
-        fontWeight: FontWeight.w900,
+        fontWeight: FontWeight.w600,
         color: EntryFormColors.textDark,
       ),
     );
@@ -1134,16 +1177,18 @@ class EntrySmallLabel extends StatelessWidget {
 class EntrySoftTextField extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
-  final IconData icon;
+  final IconData? icon;
+  final Widget? prefixIcon;
   final Color accentColor;
 
   const EntrySoftTextField({
     super.key,
     required this.controller,
     required this.hint,
-    required this.icon,
+    this.icon,
+    this.prefixIcon,
     required this.accentColor,
-  });
+  }) : assert((icon == null) != (prefixIcon == null));
 
   @override
   Widget build(BuildContext context) {
@@ -1152,20 +1197,25 @@ class EntrySoftTextField extends StatelessWidget {
       inputFormatters: const [InitialCapitalFormatter()],
       controller: controller,
       minLines: 1,
+      autocorrect: true,
+      enableSuggestions: true,
       maxLines: 3,
+      scrollPadding: const EdgeInsets.all(28),
       style: const TextStyle(
         fontSize: 15.5,
-        fontWeight: FontWeight.w700,
+        fontWeight: FontWeight.w400,
         color: Colors.black87,
       ),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: TextStyle(
           fontSize: 15.5,
-          fontWeight: FontWeight.w700,
+          fontWeight: FontWeight.w400,
           color: EntryFormColors.textMuted,
         ),
-        prefixIcon: Icon(icon, color: accentColor, size: 22),
+        prefixIcon: prefixIcon == null
+            ? Icon(icon, color: accentColor, size: 22)
+            : Center(widthFactor: 1, heightFactor: 1, child: prefixIcon),
         filled: true,
         fillColor: Colors.white.withValues(alpha: 0.86),
         contentPadding: const EdgeInsets.symmetric(
@@ -1218,7 +1268,7 @@ class EntrySelectorTile extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(20),
       child: Container(
-        height: 58,
+        constraints: const BoxConstraints(minHeight: 58),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.86),
@@ -1232,8 +1282,7 @@ class EntrySelectorTile extends StatelessWidget {
             Expanded(
               child: Text(
                 hasValue ? value! : title,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+                softWrap: true,
                 style: TextStyle(
                   fontSize: 15.5,
                   fontWeight: FontWeight.w800,
@@ -1279,7 +1328,7 @@ class EntrySliderCard extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  '$label? (facoltativo)',
+                  '$label? (${context.tr('Facoltativo').toLowerCase()})',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w900,
@@ -1319,8 +1368,7 @@ class EntrySliderCard extends StatelessWidget {
               min: 0,
               max: 10,
               divisions: 10,
-              semanticFormatterCallback: (v) =>
-                  v == 0 ? 'Non indicata' : '${v.round()} su 10',
+              semanticFormatterCallback: (v) => v == 0 ? context.tr('Non indicata') : '${v.round()}/10',
               onChanged: onChanged,
             ),
           ),
@@ -1352,9 +1400,7 @@ class EntryTimeBox extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: hasError
-              ? const Color(0xFFFFE8E8)
-              : Colors.white.withValues(alpha: 0.86),
+          color: hasError ? const Color(0xFFFFE8E8) : Colors.white.withValues(alpha: 0.86),
           borderRadius: BorderRadius.circular(22),
           border: Border.all(
             color: hasError ? Colors.red : Colors.black.withValues(alpha: 0.10),
@@ -1362,6 +1408,7 @@ class EntryTimeBox extends StatelessWidget {
           ),
         ),
         child: Column(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
@@ -1422,6 +1469,7 @@ class EntryBottomControls extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final keyboardOpen = MediaQuery.viewInsetsOf(context).bottom > 0;
     return SafeArea(
       top: false,
       child: Container(
@@ -1435,114 +1483,77 @@ class EntryBottomControls extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              children: [
-                Expanded(
-                  child: SizedBox(
-                    height: 54,
-                    child: isFirstStep
-                        ? OutlinedButton(
-                            onPressed: onBack,
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: textDark,
-                              side: BorderSide(
-                                color: Colors.black.withValues(alpha: 0.10),
-                              ),
-                              backgroundColor: Colors.white.withValues(
-                                alpha: 0.72,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(22),
-                              ),
-                              textStyle: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                            child: Text(
-                              onCommitEdit == null ? 'Esci' : 'Annulla',
-                            ),
-                          )
-                        : OutlinedButton.icon(
-                            onPressed: onBack,
-                            icon: const Icon(
-                              Icons.arrow_back_ios_new_rounded,
-                              size: 22,
-                            ),
-                            label: const Text('Indietro'),
-                            style: OutlinedButton.styleFrom(
-                              foregroundColor: textDark,
-                              side: BorderSide(
-                                color: Colors.black.withValues(alpha: 0.10),
-                              ),
-                              backgroundColor: Colors.white.withValues(
-                                alpha: 0.72,
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(22),
-                              ),
-                              textStyle: const TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                  ),
+            LayoutBuilder(builder: (context, bounds) {
+              final backLabel = isFirstStep ? context.tr(onCommitEdit == null ? 'Esci' : 'Annulla') : context.tr('Indietro');
+              final nextLabel = isLastStep ? context.tr(onCommitEdit == null ? 'Salva' : 'Salva modifiche') : context.tr('Avanti');
+              const backStyle = TextStyle(fontSize: 16, fontWeight: FontWeight.w800);
+              const nextStyle = TextStyle(fontSize: 17, fontWeight: FontWeight.w900);
+              final backWidth = naturalTextWidth(context, backLabel, backStyle) + 32;
+              final nextWidth = naturalTextWidth(context, nextLabel, nextStyle) + 32;
+              final fits = backWidth + nextWidth + 12 <= bounds.maxWidth;
+              final icons = fits && backWidth + nextWidth + 72 <= bounds.maxWidth;
+              final shape = RoundedRectangleBorder(borderRadius: BorderRadius.circular(22));
+              final back = OutlinedButton.icon(
+                onPressed: onBack,
+                icon: icons && !isFirstStep ? const Icon(Icons.arrow_back_ios_new_rounded, size: 18) : null,
+                label: Text(backLabel, textAlign: TextAlign.center),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size(0, 52),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  foregroundColor: textDark,
+                  side: BorderSide(color: Colors.black.withValues(alpha: 0.10)),
+                  backgroundColor: Colors.white.withValues(alpha: 0.72),
+                  shape: shape,
+                  textStyle: backStyle,
                 ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: SizedBox(
-                    height: 54,
-                    child: ElevatedButton.icon(
-                      onPressed: isSaving ? null : onNext,
-                      icon: Icon(
-                        isLastStep
-                            ? Icons.save_rounded
-                            : Icons.arrow_forward_rounded,
-                        size: 22,
-                      ),
-                      label: Text(
-                        isLastStep
-                            ? (onCommitEdit == null
-                                  ? 'Salva'
-                                  : 'Salva modifiche')
-                            : 'Avanti',
-                      ),
-                      style: ElevatedButton.styleFrom(
-                        elevation: 0,
-                        backgroundColor: accentColor,
-                        foregroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(22),
-                        ),
-                        textStyle: const TextStyle(
-                          fontSize: 17,
-                          fontWeight: FontWeight.w900,
-                        ),
-                      ),
-                    ),
-                  ),
+              );
+              final next = ElevatedButton.icon(
+                onPressed: isSaving ? null : onNext,
+                icon: icons ? Icon(isLastStep ? Icons.save_rounded : Icons.arrow_forward_rounded, size: 18) : null,
+                label: Text(nextLabel, textAlign: TextAlign.center),
+                style: ElevatedButton.styleFrom(
+                  minimumSize: const Size(0, 52),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+                  elevation: 0,
+                  backgroundColor: accentColor,
+                  foregroundColor: EntryFormColors.onAccent(accentColor),
+                  shape: shape,
+                  textStyle: nextStyle,
                 ),
-              ],
-            ),
-            if (onCommitEdit != null && !isLastStep) ...[
+              );
+              if (!fits)
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [back, const SizedBox(height: 4), next],
+                );
+              final free = bounds.maxWidth - 12;
+              final backSlot = (free / 2).clamp(backWidth, free - nextWidth);
+              return Row(children: [
+                SizedBox(width: backSlot, child: back),
+                const SizedBox(width: 12),
+                Expanded(child: next),
+              ]);
+            }),
+            if (!keyboardOpen && onCommitEdit != null && !isLastStep) ...[
               const SizedBox(height: 6),
               TextButton.icon(
                 onPressed: isSaving ? null : onCommitEdit,
                 icon: const Icon(Icons.save_outlined),
-                label: const Text('Salva modifiche'),
+                label: Text(context.tr('Salva modifiche')),
                 style: TextButton.styleFrom(foregroundColor: textDark),
               ),
             ],
-            if (onCommitEdit == null) ...[
+            if (!keyboardOpen && onCommitEdit == null) ...[
               const SizedBox(height: 10),
-              SizedBox(
-                height: 50,
-                width: double.infinity,
+              ConstrainedBox(
+                constraints: const BoxConstraints(
+                  minHeight: 50,
+                  minWidth: double.infinity,
+                ),
                 child: TextButton.icon(
                   onPressed: onSaveDraft,
                   icon: const Icon(Icons.save_outlined),
-                  label: const Text('Salva e continua dopo'),
+                  label: Text(context.tr('Salva e continua dopo')),
                   style: TextButton.styleFrom(
                     foregroundColor: accentColor,
                     backgroundColor: softColor,
@@ -1564,7 +1575,7 @@ class EntryBottomControls extends StatelessWidget {
                 TextButton.icon(
                   onPressed: onDiscardDraft,
                   icon: const Icon(Icons.delete_outline_rounded, size: 21),
-                  label: const Text('Scarta bozza'),
+                  label: Text(context.tr('Scarta bozza')),
                   style: TextButton.styleFrom(
                     foregroundColor: diaryDestructiveColor,
                     textStyle: const TextStyle(fontWeight: FontWeight.w800),

@@ -1,3 +1,4 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'package:flutter/material.dart';
 
 import '../services/mindfulness_notification_service.dart';
@@ -6,8 +7,7 @@ class MindfulnessReminderSwitch extends StatefulWidget {
   const MindfulnessReminderSwitch({super.key});
 
   @override
-  State<MindfulnessReminderSwitch> createState() =>
-      _MindfulnessReminderSwitchState();
+  State<MindfulnessReminderSwitch> createState() => _MindfulnessReminderSwitchState();
 }
 
 class _MindfulnessReminderSwitchState extends State<MindfulnessReminderSwitch> {
@@ -21,8 +21,7 @@ class _MindfulnessReminderSwitchState extends State<MindfulnessReminderSwitch> {
   }
 
   Future<void> _loadNotificationState() async {
-    final enabled =
-    await MindfulnessNotificationService.instance.areNotificationsEnabled();
+    final enabled = await MindfulnessNotificationService.instance.areNotificationsEnabled();
 
     if (!mounted) return;
 
@@ -38,8 +37,7 @@ class _MindfulnessReminderSwitchState extends State<MindfulnessReminderSwitch> {
     });
 
     if (value) {
-      final enabled =
-      await MindfulnessNotificationService.instance.enableRandomReminders();
+      final enabled = await MindfulnessNotificationService.instance.enableRandomReminders(locale: AppLocale.of(context));
 
       if (!mounted) return;
 
@@ -50,9 +48,9 @@ class _MindfulnessReminderSwitchState extends State<MindfulnessReminderSwitch> {
 
       if (!enabled) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Permesso notifiche non concesso. Puoi abilitarlo dalle impostazioni del telefono.',
+              context.tr('Permesso notifiche non concesso. Puoi abilitarlo dalle impostazioni del telefono.'),
             ),
           ),
         );
@@ -74,9 +72,9 @@ class _MindfulnessReminderSwitchState extends State<MindfulnessReminderSwitch> {
     return SwitchListTile(
       value: _enabled,
       onChanged: _loading ? null : _onChanged,
-      title: const Text('Promemoria settimanali'),
-      subtitle: const Text(
-        'Ricevi 3 notifiche casuali a settimana per fermarti un momento e ascoltarti.',
+      title: Text(context.tr('Promemoria settimanali')),
+      subtitle: Text(
+        context.tr('Ricevi 3 notifiche casuali a settimana per fermarti un momento e ascoltarti.'),
       ),
     );
   }

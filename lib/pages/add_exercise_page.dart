@@ -1,3 +1,4 @@
+import 'package:mi_ascolto/app_locale.dart';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
@@ -7,6 +8,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../data/database_helper.dart';
 import '../models/emotions.dart';
+import '../models/emotion_reception.dart';
+import '../widgets/diary/emotion_reception_question.dart';
 import '../models/exercise.dart';
 import '../models/labeled_emoji.dart';
 import '../models/mindfulness_suggestions.dart';
@@ -31,46 +34,28 @@ class _AddExercisePageState extends State<AddExercisePage> {
 
   DateTime _dateTime = DateTime.now();
 
-  final List<LabeledEmoji> _exerciseTypes = const [
-    LabeledEmoji('Camminata', '🚶‍♂️'),
-    LabeledEmoji('Corsa / Running', '🏃'),
-    LabeledEmoji('Bici', '🚴'),
-    LabeledEmoji('Palestra / Pesi', '🏋️'),
-    LabeledEmoji('Stretching / Mobilità', '🧘'),
-    LabeledEmoji('Yoga / Pilates', '🧘‍♂️'),
-    LabeledEmoji('Nuoto', '🏊'),
-    LabeledEmoji('Trekking / Camminata lunga', '🥾'),
-    LabeledEmoji('Sport di squadra', '⚽'),
-    LabeledEmoji('Allenamento a casa', '🏠'),
-  ];
+  static const _exerciseTypes = kExerciseTypes;
 
   String? _selectedExerciseType;
   bool _isOtherExerciseSelected = false;
   final TextEditingController _otherExerciseCtrl = TextEditingController();
-  int _durationMinutes = 20;
+  int _durationMinutes = 0;
+  bool _durationEntered = false;
 
-  final List<LabeledEmoji> _intentionOptions = const [
-    LabeledEmoji('Benessere / Energia', '✅'),
-    LabeledEmoji('Gestire emozioni / Stress', '🧠'),
-    LabeledEmoji('Bruciare / Rimediare al cibo', '⚠️'),
-    LabeledEmoji('Controllo / Punizione', '❗'),
-  ];
+  static const _intentionOptions = kExerciseIntentions;
 
   String? _selectedIntention;
   double _intensityBefore = 0;
   String? _emotionsBefore;
+  EmotionReception? _receptionBefore;
   final TextEditingController _thoughtBeforeCtrl = TextEditingController();
 
-  final List<LabeledEmoji> _outcomeOptions = const [
-    LabeledEmoji('Più libero / leggero', '✅'),
-    LabeledEmoji('Uguale', '😐'),
-    LabeledEmoji('Più in colpa / più rigido', '⚠️'),
-    LabeledEmoji('Ansia peggiorata / urgenza', '❗'),
-  ];
+  static const _outcomeOptions = kExerciseOutcomes;
 
   String? _selectedOutcome;
   double _intensityAfter = 0;
   String? _emotionsAfter;
+  EmotionReception? _receptionAfter;
   final TextEditingController _bodyAfterCtrl = TextEditingController();
   final TextEditingController _thoughtAfterCtrl = TextEditingController();
 
@@ -89,7 +74,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
       return _otherExerciseCtrl.text.trim();
     }
 
-    return _selectedExerciseType ?? 'Scegli esercizio';
+    return context.tr(_selectedExerciseType ?? 'Scegli esercizio');
   }
 
   @override
@@ -108,11 +93,8 @@ class _AddExercisePageState extends State<AddExercisePage> {
         original.exerciseType,
         _exerciseTypes,
       );
-      _isOtherExerciseSelected =
-          _selectedExerciseType == null &&
-          (original.exerciseType?.isNotEmpty ?? false);
-      if (_isOtherExerciseSelected)
-        _otherExerciseCtrl.text = original.exerciseType!;
+      _isOtherExerciseSelected = _selectedExerciseType == null && (original.exerciseType?.isNotEmpty ?? false);
+      if (_isOtherExerciseSelected) _otherExerciseCtrl.text = original.exerciseType!;
       _durationMinutes = original.durationMinutes;
       _selectedIntention = diaryOptionLabel(
         original.intention,
@@ -120,14 +102,12 @@ class _AddExercisePageState extends State<AddExercisePage> {
       );
       _selectedOutcome = diaryOptionLabel(original.outcome, _outcomeOptions);
       _emotionsBefore = emotionLabelForEdit(original.emotionBefore);
-      _intensityBefore = original.emotionalIntensityBefore
-          .clamp(0, 10)
-          .toDouble();
+      _receptionBefore = original.receptionBefore;
+      _intensityBefore = original.emotionalIntensityBefore.clamp(0, 10).toDouble();
       _thoughtBeforeCtrl.text = original.thoughtBefore ?? '';
       _emotionsAfter = emotionLabelForEdit(original.emotionAfter);
-      _intensityAfter = original.emotionalIntensityAfter
-          .clamp(0, 10)
-          .toDouble();
+      _receptionAfter = original.receptionAfter;
+      _intensityAfter = original.emotionalIntensityAfter.clamp(0, 10).toDouble();
       _bodyAfterCtrl.text = original.bodySensationsAfter ?? '';
       _thoughtAfterCtrl.text = original.thoughtAfter ?? '';
     }
@@ -168,8 +148,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
 
         _isOtherExerciseSelected = decoded['isOtherExerciseSelected'] == true;
 
-        _otherExerciseCtrl.text =
-            EntryDraftTools.readString(decoded, 'otherExercise') ?? '';
+        _otherExerciseCtrl.text = EntryDraftTools.readString(decoded, 'otherExercise') ?? '';
 
         if (_isOtherExerciseSelected) {
           _selectedExerciseType = null;
@@ -178,11 +157,13 @@ class _AddExercisePageState extends State<AddExercisePage> {
         _durationMinutes = EntryDraftTools.readInt(
           decoded,
           'durationMinutes',
-          fallback: 20,
-          min: 5,
+          fallback: 0,
+          min: 0,
           max: 300,
         );
 
+        _durationEntered = decoded['durationEntered'] as bool? ?? (_durationMinutes > 0);
+        if (!_durationEntered) _durationMinutes = 0;
         _selectedIntention = EntryDraftTools.readString(
           decoded,
           'selectedIntention',
@@ -197,17 +178,16 @@ class _AddExercisePageState extends State<AddExercisePage> {
         );
 
         _emotionsBefore = EntryDraftTools.readString(decoded, 'emotionsBefore');
+        _receptionBefore = EmotionReception.parse(decoded['receptionBefore']);
 
-        _thoughtBeforeCtrl.text =
-            EntryDraftTools.readString(decoded, 'thoughtBefore') ?? '';
+        _thoughtBeforeCtrl.text = EntryDraftTools.readString(decoded, 'thoughtBefore') ?? '';
 
         _selectedOutcome = EntryDraftTools.readString(
           decoded,
           'selectedOutcome',
         );
 
-        _bodyAfterCtrl.text =
-            EntryDraftTools.readString(decoded, 'bodyAfter') ?? '';
+        _bodyAfterCtrl.text = EntryDraftTools.readString(decoded, 'bodyAfter') ?? '';
 
         _intensityAfter = EntryDraftTools.readDouble(
           decoded,
@@ -218,9 +198,9 @@ class _AddExercisePageState extends State<AddExercisePage> {
         );
 
         _emotionsAfter = EntryDraftTools.readString(decoded, 'emotionsAfter');
+        _receptionAfter = EmotionReception.parse(decoded['receptionAfter']);
 
-        _thoughtAfterCtrl.text =
-            EntryDraftTools.readString(decoded, 'thoughtAfter') ?? '';
+        _thoughtAfterCtrl.text = EntryDraftTools.readString(decoded, 'thoughtAfter') ?? '';
 
         _currentStep = EntryDraftTools.readInt(
           decoded,
@@ -231,7 +211,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
         );
       });
     } catch (_) {
-      await prefs.remove(_draftKey);
+      // Preserve an older or unreadable draft rather than deleting user data.
     }
   }
 
@@ -239,6 +219,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
     final prefs = await SharedPreferences.getInstance();
 
     final draft = {
+      'durationEntered': _durationEntered,
       'dateTimeMillis': _dateTime.millisecondsSinceEpoch,
       'selectedExerciseType': _selectedExerciseType,
       'isOtherExerciseSelected': _isOtherExerciseSelected,
@@ -247,18 +228,27 @@ class _AddExercisePageState extends State<AddExercisePage> {
       'selectedIntention': _selectedIntention,
       'intensityBefore': _intensityBefore,
       'emotionsBefore': _emotionsBefore,
+      'receptionBefore': _receptionBefore?.storageKey,
       'thoughtBefore': _thoughtBeforeCtrl.text.trim(),
       'selectedOutcome': _selectedOutcome,
       'bodyAfter': _bodyAfterCtrl.text.trim(),
       'intensityAfter': _intensityAfter,
       'emotionsAfter': _emotionsAfter,
+      'receptionAfter': _receptionAfter?.storageKey,
       'thoughtAfter': _thoughtAfterCtrl.text.trim(),
       'currentStep': _currentStep,
     };
 
-    await prefs.setString(_draftKey, jsonEncode(draft));
-
+    final saved = await prefs.setString(_draftKey, jsonEncode(draft));
     if (!mounted) return;
+    if (!saved) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(context.tr('Impossibile salvare la bozza. Riprova.')),
+        ),
+      );
+      return;
+    }
 
     Navigator.of(context).pop();
   }
@@ -272,7 +262,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
     final picked = await EntryDateTimePicker.pick(
       context: context,
       currentDateTime: _dateTime,
-      sheetTitle: 'Data dell\'esercizio',
+      sheetTitle: context.tr('Data dell\'esercizio'),
       accentColor: _stepAccent,
       softColor: _stepSoft,
       textDark: EntryFormColors.textDark,
@@ -313,8 +303,8 @@ class _AddExercisePageState extends State<AddExercisePage> {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(26),
           ),
-          title: const Text(
-            'Altro esercizio',
+          title: Text(
+            context.tr('Altro esercizio'),
             style: TextStyle(
               fontWeight: FontWeight.w900,
               color: EntryFormColors.textDark,
@@ -326,7 +316,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
             controller: controller,
             autofocus: true,
             decoration: InputDecoration(
-              hintText: 'Scrivi qui…',
+              hintText: context.tr('Scrivi qui…'),
               filled: true,
               fillColor: Colors.white,
               border: OutlineInputBorder(
@@ -350,7 +340,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.pop(ctx),
-              child: const Text('Annulla'),
+              child: Text(context.tr('Annulla')),
             ),
             FilledButton(
               style: FilledButton.styleFrom(
@@ -358,7 +348,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
                 foregroundColor: Colors.white,
               ),
               onPressed: () => Navigator.pop(ctx, controller.text),
-              child: const Text('Aggiungi'),
+              child: Text(context.tr('Aggiungi')),
             ),
           ],
         );
@@ -425,9 +415,9 @@ class _AddExercisePageState extends State<AddExercisePage> {
                         ),
                       ),
                       const SizedBox(width: 12),
-                      const Expanded(
+                      Expanded(
                         child: Text(
-                          'Tipo di esercizio',
+                          context.tr('Tipo di esercizio'),
                           style: TextStyle(
                             fontSize: 22,
                             fontWeight: FontWeight.w900,
@@ -438,8 +428,10 @@ class _AddExercisePageState extends State<AddExercisePage> {
                     ],
                   ),
                   const SizedBox(height: 8),
-                  const Text(
-                    'Scegli il movimento che descrive meglio quello che hai fatto.',
+                  Text(
+                    context.tr(
+                      'Scegli il movimento che descrive meglio quello che hai fatto.',
+                    ),
                     style: TextStyle(
                       fontSize: 15,
                       height: 1.35,
@@ -449,9 +441,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
                   ),
                   const SizedBox(height: 18),
                   ..._exerciseTypes.map((ex) {
-                    final selected =
-                        !_isOtherExerciseSelected &&
-                        _selectedExerciseType == ex.label;
+                    final selected = !_isOtherExerciseSelected && _selectedExerciseType == ex.label;
 
                     return Padding(
                       padding: const EdgeInsets.only(bottom: 10),
@@ -475,9 +465,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
                             color: selected ? _stepSoft : Colors.white,
                             borderRadius: BorderRadius.circular(22),
                             border: Border.all(
-                              color: selected
-                                  ? _stepAccent.withValues(alpha: 0.45)
-                                  : Colors.black.withValues(alpha: 0.08),
+                              color: selected ? _stepAccent.withValues(alpha: 0.45) : Colors.black.withValues(alpha: 0.08),
                               width: selected ? 1.4 : 1,
                             ),
                           ),
@@ -490,13 +478,11 @@ class _AddExercisePageState extends State<AddExercisePage> {
                               const SizedBox(width: 14),
                               Expanded(
                                 child: Text(
-                                  ex.label,
+                                  context.tr(ex.label),
                                   style: TextStyle(
                                     fontSize: 17,
                                     fontWeight: FontWeight.w800,
-                                    color: selected
-                                        ? EntryFormColors.textDark
-                                        : Colors.black87,
+                                    color: selected ? EntryFormColors.textDark : Colors.black87,
                                   ),
                                 ),
                               ),
@@ -523,7 +509,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
                       });
                     },
                     icon: Icon(Icons.add_rounded, color: _stepAccent),
-                    label: const Text('Altro esercizio'),
+                    label: Text(context.tr('Altro esercizio')),
                     style: OutlinedButton.styleFrom(
                       foregroundColor: EntryFormColors.textDark,
                       backgroundColor: Colors.white,
@@ -589,24 +575,46 @@ class _AddExercisePageState extends State<AddExercisePage> {
     return _buildLabeledEmojiValue(_selectedExerciseType, _exerciseTypes);
   }
 
+  bool get _hasMeaningfulContent =>
+      _buildExerciseTypeValue() != null ||
+      _selectedIntention != null ||
+      _selectedOutcome != null ||
+      _emotionsBefore != null ||
+      _emotionsAfter != null ||
+      [
+        _thoughtBeforeCtrl,
+        _bodyAfterCtrl,
+        _thoughtAfterCtrl,
+      ].any((c) => c.text.trim().isNotEmpty) ||
+      _durationMinutes > 0;
+
   Future<void> _save() async {
     if (_saving) return;
+    if (widget.editing == null && !_hasMeaningfulContent) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            context.tr('Aggiungi qualcosa prima di salvare nel Diario.'),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
     final exercise = Exercise(
       dateTime: _dateTime,
       exerciseType: _buildExerciseTypeValue(),
       durationMinutes: _durationMinutes,
       intention: _buildLabeledEmojiValue(_selectedIntention, _intentionOptions),
-      emotionalIntensityBefore: _emotionsBefore == null
-          ? 0
-          : _intensityBefore.round(),
+      emotionalIntensityBefore: _emotionsBefore == null ? 0 : _intensityBefore.round(),
       emotionBefore: buildEmotionStorageValue(_emotionsBefore),
+      receptionBefore: _emotionsBefore == null ? null : _receptionBefore,
       thoughtBefore: nullIfEmpty(_thoughtBeforeCtrl),
       outcome: _buildLabeledEmojiValue(_selectedOutcome, _outcomeOptions),
       bodySensationsAfter: nullIfEmpty(_bodyAfterCtrl),
-      emotionalIntensityAfter: _emotionsAfter == null
-          ? 0
-          : _intensityAfter.round(),
+      emotionalIntensityAfter: _emotionsAfter == null ? 0 : _intensityAfter.round(),
       emotionAfter: buildEmotionStorageValue(_emotionsAfter),
+      receptionAfter: _emotionsAfter == null ? null : _receptionAfter,
       thoughtAfter: nullIfEmpty(_thoughtAfterCtrl),
     );
 
@@ -622,31 +630,20 @@ class _AddExercisePageState extends State<AddExercisePage> {
           _exerciseTypes,
         );
         final typeIsUnchanged = _isOtherExerciseSelected
-            ? originalType == null &&
-                  _otherExerciseCtrl.text == original.exerciseType
-            : !_isOtherExerciseSelected &&
-                  originalType == _selectedExerciseType &&
-                  (originalType != null || original.exerciseType == null);
+            ? originalType == null && _otherExerciseCtrl.text == original.exerciseType
+            : !_isOtherExerciseSelected && originalType == _selectedExerciseType && (originalType != null || original.exerciseType == null);
         final updated = original.copyWith(
           dateTime: _dateTime,
-          exerciseType: typeIsUnchanged
-              ? original.exerciseType
-              : exercise.exerciseType,
+          exerciseType: typeIsUnchanged ? original.exerciseType : exercise.exerciseType,
           durationMinutes: _durationMinutes,
           intention:
-              _selectedIntention ==
-                  diaryOptionLabel(original.intention, _intentionOptions)
-              ? original.intention
-              : exercise.intention,
-          outcome:
-              _selectedOutcome ==
-                  diaryOptionLabel(original.outcome, _outcomeOptions)
-              ? original.outcome
-              : exercise.outcome,
+              _selectedIntention == diaryOptionLabel(original.intention, _intentionOptions) ? original.intention : exercise.intention,
+          outcome: _selectedOutcome == diaryOptionLabel(original.outcome, _outcomeOptions) ? original.outcome : exercise.outcome,
           emotionBefore: diaryEditEmotion(
             _emotionsBefore,
             original.emotionBefore,
           ),
+          receptionBefore: _emotionsBefore == null ? null : _receptionBefore,
           emotionalIntensityBefore: diaryEditIntensity(
             _emotionsBefore,
             _intensityBefore,
@@ -662,6 +659,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
             original.bodySensationsAfter,
           ),
           emotionAfter: diaryEditEmotion(_emotionsAfter, original.emotionAfter),
+          receptionAfter: _emotionsAfter == null ? null : _receptionAfter,
           emotionalIntensityAfter: diaryEditIntensity(
             _emotionsAfter,
             _intensityAfter,
@@ -670,9 +668,8 @@ class _AddExercisePageState extends State<AddExercisePage> {
           ),
           thoughtAfter: diaryEditText(_thoughtAfterCtrl, original.thoughtAfter),
         );
-        final saved = widget.updateEntry != null
-            ? await widget.updateEntry!(updated)
-            : await DatabaseHelper.instance.updateExercise(updated) == 1;
+        final saved =
+            widget.updateEntry != null ? await widget.updateEntry!(updated) : await DatabaseHelper.instance.updateExercise(updated) == 1;
         if (!saved) throw StateError('Esercizio non aggiornato');
       }
     } catch (e) {
@@ -703,10 +700,17 @@ class _AddExercisePageState extends State<AddExercisePage> {
     return _afterStep();
   }
 
+  String? _displayEmotion(String? value) {
+    if (value == null || !kEmotions.any((emotion) => emotion.label == value)) {
+      return value;
+    }
+    return context.tr(value);
+  }
+
   Widget _beforeStep() {
     return EntryGuidedPanel(
-      title: 'Prima dell’esercizio',
-      subtitle: 'Osserva perché vuoi muoverti e come ti senti.',
+      title: context.tr('Prima dell’esercizio'),
+      subtitle: context.tr('Osserva perché vuoi muoverti e come ti senti.'),
       icon: Icons.self_improvement_rounded,
       accentColor: _stepAccent,
       softColor: _stepSoft,
@@ -716,14 +720,14 @@ class _AddExercisePageState extends State<AddExercisePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const EntrySmallLabel('Intenzione'),
+          EntrySmallLabel(context.tr('Intenzione')),
           const SizedBox(height: 10),
           for (final it in _intentionOptions)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: ExerciseChoiceTile(
-                label: it.label,
-                emoji: it.emoji,
+                label: context.tr(it.label),
+                originalEmoji: it.emoji,
                 selected: _selectedIntention == it.label,
                 accentColor: _stepAccent,
                 textDark: EntryFormColors.textDark,
@@ -733,19 +737,22 @@ class _AddExercisePageState extends State<AddExercisePage> {
               ),
             ),
           const SizedBox(height: 12),
-          const EntrySmallLabel('Emozione'),
+          EntrySmallLabel(context.tr('Emozione')),
           const SizedBox(height: 10),
           EntrySelectorTile(
-            icon: Icons.mood_rounded,
-            title: 'Che emozione sento?',
-            value: _emotionsBefore,
+            icon: Icons.favorite_border_rounded,
+            title: context.tr('Che emozione sento?'),
+            value: _displayEmotion(_emotionsBefore),
             accentColor: _stepAccent,
             textDark: EntryFormColors.textDark,
             onTap: () => _openEmotionSheet(
-              title: 'Emozioni prima',
+              title: 'Emozione prima',
               selected: _emotionsBefore,
               onChanged: (v) => setState(() {
-                if (_emotionsBefore != v) _intensityBefore = 0;
+                if (_emotionsBefore != v) {
+                  _intensityBefore = 0;
+                  _receptionBefore = null;
+                }
                 _emotionsBefore = v;
               }),
             ),
@@ -753,20 +760,25 @@ class _AddExercisePageState extends State<AddExercisePage> {
           if (_emotionsBefore != null) ...[
             const SizedBox(height: 18),
             EntrySliderCard(
-              label: 'Quanto è forte quest\u2019emozione',
+              label: context.tr('Quanto è forte quest\u2019emozione'),
               value: _intensityBefore,
               accentColor: _stepAccent,
               textDark: EntryFormColors.textDark,
               onChanged: (v) => setState(() => _intensityBefore = v),
             ),
+            const SizedBox(height: 12),
+            EmotionReceptionQuestion(
+              value: _receptionBefore,
+              onChanged: (value) => setState(() => _receptionBefore = value),
+            ),
           ],
           const SizedBox(height: 18),
-          const EntrySmallLabel('Pensiero'),
+          EntrySmallLabel(context.tr('Pensiero')),
           const SizedBox(height: 10),
           EntrySoftTextField(
             controller: _thoughtBeforeCtrl,
-            hint: 'Che pensiero passa in questo momento?',
-            icon: Icons.chat_bubble_outline_rounded,
+            hint: context.tr('Che pensiero noto?'),
+            prefixIcon: EntryThoughtIcon(color: _stepAccent),
             accentColor: _stepAccent,
           ),
         ],
@@ -776,8 +788,8 @@ class _AddExercisePageState extends State<AddExercisePage> {
 
   Widget _exerciseStep() {
     return EntryGuidedPanel(
-      title: 'Esercizio',
-      subtitle: 'Che movimento hai fatto e per quanto tempo?',
+      title: context.tr('Esercizio'),
+      subtitle: context.tr('Che movimento hai fatto e per quanto tempo?'),
       icon: Icons.directions_run_rounded,
       accentColor: _stepAccent,
       softColor: _stepSoft,
@@ -789,43 +801,69 @@ class _AddExercisePageState extends State<AddExercisePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const EntrySmallLabel('Tipo di movimento'),
+          EntrySmallLabel(context.tr('Tipo di movimento')),
           const SizedBox(height: 6),
-          InkWell(
-            onTap: _openExerciseTypeSheet,
-            borderRadius: BorderRadius.circular(14),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              constraints: const BoxConstraints(minHeight: 44),
-              decoration: BoxDecoration(
-                color: Colors.white,
+          Material(
+            color: const Color(0xFFF9FCF7),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+              side: const BorderSide(color: Color(0xFF598053), width: 1.5),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: Semantics(
+              button: true,
+              child: InkWell(
+                key: const Key('exercise_type_selector'),
+                onTap: _openExerciseTypeSheet,
                 borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      _exerciseDisplayName,
-                      style: const TextStyle(
-                        color: EntryFormColors.textDark,
-                        fontSize: 17,
-                        fontWeight: FontWeight.w700,
+                child: Container(
+                  constraints: const BoxConstraints(minHeight: 50),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  child: Row(
+                    children: [
+                      const ExcludeSemantics(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Color(0xFFE2EFDF),
+                            borderRadius: BorderRadius.all(Radius.circular(9)),
+                          ),
+                          child: SizedBox(
+                            width: 32,
+                            height: 32,
+                            child: Icon(Icons.directions_run_rounded, size: 19, color: Color(0xFF305E35)),
+                          ),
+                        ),
                       ),
-                    ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          _exerciseDisplayName,
+                          style: const TextStyle(
+                            color: EntryFormColors.textDark,
+                            fontSize: 17,
+                            height: 1.2,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const ExcludeSemantics(
+                        child: Icon(Icons.keyboard_arrow_down_rounded, color: Color(0xFF305E35), size: 24),
+                      ),
+                    ],
                   ),
-                  const Icon(Icons.keyboard_arrow_down_rounded),
-                ],
+                ),
               ),
             ),
           ),
           const SizedBox(height: 12),
-          const EntrySmallLabel('Durata'),
+          EntrySmallLabel(context.tr('Durata')),
           const SizedBox(height: 4),
           Row(
             children: [
               Expanded(
                 child: Text(
-                  '$_durationMinutes min',
+                  _durationMinutes > 0 ? '$_durationMinutes min' : '—',
                   style: const TextStyle(
                     color: EntryFormColors.textDark,
                     fontSize: 20,
@@ -839,7 +877,9 @@ class _AddExercisePageState extends State<AddExercisePage> {
                 softColor: Colors.white,
                 accentColor: _stepAccent,
                 onTap: () => setState(() {
-                  _durationMinutes = (_durationMinutes - 5).clamp(5, 300);
+                  _durationEntered = true;
+                  _durationMinutes = (_durationMinutes - 5).clamp(0, 300);
+                  _durationEntered = _durationMinutes > 0;
                 }),
               ),
               const SizedBox(width: 8),
@@ -849,6 +889,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
                 softColor: Colors.white,
                 accentColor: _stepAccent,
                 onTap: () => setState(() {
+                  _durationEntered = true;
                   _durationMinutes = (_durationMinutes + 5).clamp(5, 300);
                 }),
               ),
@@ -863,7 +904,9 @@ class _AddExercisePageState extends State<AddExercisePage> {
                 foregroundColor: EntryFormColors.textDark,
               ),
               icon: const Icon(Icons.calendar_today_outlined, size: 16),
-              label: Text(formatPrettyDate(_dateTime)),
+              label: Text(
+                formatPrettyDate(_dateTime, locale: AppLocale.of(context)),
+              ),
             ),
           ),
         ],
@@ -873,8 +916,8 @@ class _AddExercisePageState extends State<AddExercisePage> {
 
   Widget _afterStep() {
     return EntryGuidedPanel(
-      title: 'Dopo l’esercizio',
-      subtitle: 'Osserva cosa è cambiato dopo il movimento.',
+      title: context.tr('Dopo l’esercizio'),
+      subtitle: context.tr('Osserva cosa è cambiato dopo il movimento.'),
       icon: Icons.favorite_border_rounded,
       accentColor: _stepAccent,
       softColor: _stepSoft,
@@ -884,14 +927,14 @@ class _AddExercisePageState extends State<AddExercisePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const EntrySmallLabel('Esito'),
+          EntrySmallLabel(context.tr('Esito')),
           const SizedBox(height: 10),
           for (final o in _outcomeOptions)
             Padding(
               padding: const EdgeInsets.only(bottom: 10),
               child: ExerciseChoiceTile(
-                label: o.label,
-                emoji: o.emoji,
+                label: context.tr(o.label),
+                originalEmoji: o.emoji,
                 selected: _selectedOutcome == o.label,
                 accentColor: _stepAccent,
                 textDark: EntryFormColors.textDark,
@@ -901,28 +944,31 @@ class _AddExercisePageState extends State<AddExercisePage> {
               ),
             ),
           const SizedBox(height: 12),
-          const EntrySmallLabel('Corpo'),
+          EntrySmallLabel(context.tr('Corpo')),
           const SizedBox(height: 10),
           EntrySoftTextField(
             controller: _bodyAfterCtrl,
-            hint: 'Che sensazioni fisiche noto?',
+            hint: context.tr('Che sensazioni fisiche noto?'),
             icon: Icons.accessibility_new_rounded,
             accentColor: _stepAccent,
           ),
           const SizedBox(height: 18),
-          const EntrySmallLabel('Emozione'),
+          EntrySmallLabel(context.tr('Emozione')),
           const SizedBox(height: 10),
           EntrySelectorTile(
-            icon: Icons.mood_rounded,
-            title: 'Che emozione sento adesso?',
-            value: _emotionsAfter,
+            icon: Icons.favorite_border_rounded,
+            title: context.tr('Che emozione sento adesso?'),
+            value: _displayEmotion(_emotionsAfter),
             accentColor: _stepAccent,
             textDark: EntryFormColors.textDark,
             onTap: () => _openEmotionSheet(
-              title: 'Emozioni dopo',
+              title: 'Emozione dopo',
               selected: _emotionsAfter,
               onChanged: (v) => setState(() {
-                if (_emotionsAfter != v) _intensityAfter = 0;
+                if (_emotionsAfter != v) {
+                  _intensityAfter = 0;
+                  _receptionAfter = null;
+                }
                 _emotionsAfter = v;
               }),
             ),
@@ -930,20 +976,25 @@ class _AddExercisePageState extends State<AddExercisePage> {
           if (_emotionsAfter != null) ...[
             const SizedBox(height: 18),
             EntrySliderCard(
-              label: 'Quanto è forte quest\u2019emozione',
+              label: context.tr('Quanto è forte quest\u2019emozione'),
               value: _intensityAfter,
               accentColor: _stepAccent,
               textDark: EntryFormColors.textDark,
               onChanged: (v) => setState(() => _intensityAfter = v),
             ),
+            const SizedBox(height: 12),
+            EmotionReceptionQuestion(
+              value: _receptionAfter,
+              onChanged: (value) => setState(() => _receptionAfter = value),
+            ),
           ],
           const SizedBox(height: 18),
-          const EntrySmallLabel('Pensiero'),
+          EntrySmallLabel(context.tr('Pensiero')),
           const SizedBox(height: 10),
           EntrySoftTextField(
             controller: _thoughtAfterCtrl,
-            hint: 'Che pensiero rimane dopo il movimento?',
-            icon: Icons.chat_bubble_outline_rounded,
+            hint: context.tr('Che pensiero noto adesso?'),
+            prefixIcon: EntryThoughtIcon(color: _stepAccent),
             accentColor: _stepAccent,
           ),
         ],
@@ -990,10 +1041,10 @@ class _AddExercisePageState extends State<AddExercisePage> {
                   child: Column(
                     children: [
                       EntryFormHeader(
-                        title: widget.editing == null
-                            ? 'Nuovo esercizio'
-                            : 'Modifica esercizio',
-                        subtitle: 'Registra movimento, emozioni e sensazioni',
+                        title: widget.editing == null ? context.tr('Nuovo esercizio') : context.tr('Modifica esercizio'),
+                        subtitle: context.tr(
+                          'Registra movimento, emozioni e sensazioni',
+                        ),
                         accentColor: _stepAccent,
                       ),
                       EntryFormStepper(
@@ -1003,30 +1054,30 @@ class _AddExercisePageState extends State<AddExercisePage> {
                         onStepTap: (index) {
                           setState(() => _currentStep = index);
                         },
-                        steps: const [
+                        steps: [
                           EntryStepData(
-                            label: 'Prima',
+                            label: context.tr('Prima'),
                             icon: Icons.self_improvement_rounded,
                           ),
                           EntryStepData(
-                            label: 'Esercizio',
+                            label: context.tr('Esercizio'),
                             icon: Icons.directions_run_rounded,
                           ),
                           EntryStepData(
-                            label: 'Dopo',
+                            label: context.tr('Dopo'),
                             icon: Icons.favorite_border_rounded,
                           ),
                         ],
                       ),
-                      const SizedBox(height: 20),
+                      const SizedBox(height: 14),
                       if (_currentStep != 1) ...[
                         _setupExerciseCard(),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         if (_currentStep == 0)
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 4),
                             child: Text(
-                              _suggestionBeforeExercise,
+                              context.tr(_suggestionBeforeExercise),
                               style: const TextStyle(
                                 color: EntryFormColors.textMuted,
                                 fontSize: 14,
@@ -1041,7 +1092,7 @@ class _AddExercisePageState extends State<AddExercisePage> {
                             textDark: EntryFormColors.textDark,
                             textMuted: EntryFormColors.textMuted,
                           ),
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                       ],
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 220),

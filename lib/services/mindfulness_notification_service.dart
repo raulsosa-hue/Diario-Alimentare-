@@ -1,3 +1,4 @@
+import '../app_locale.dart';
 import 'dart:io';
 import 'dart:math';
 
@@ -11,11 +12,9 @@ import 'package:timezone/timezone.dart' as tz;
 class MindfulnessNotificationService {
   MindfulnessNotificationService._();
 
-  static final MindfulnessNotificationService instance =
-  MindfulnessNotificationService._();
+  static final MindfulnessNotificationService instance = MindfulnessNotificationService._();
 
-  final FlutterLocalNotificationsPlugin _notifications =
-  FlutterLocalNotificationsPlugin();
+  final FlutterLocalNotificationsPlugin _notifications = FlutterLocalNotificationsPlugin();
 
   final Random _random = Random();
 
@@ -23,17 +22,16 @@ class MindfulnessNotificationService {
 
   static const String _enabledKey = 'mindfulness_notifications_enabled';
   static const String _timezoneKey = 'mindfulness_timezone';
+  static const String _localeKey = 'mindfulness_notification_language';
 
   static const int _baseNotificationId = 800000;
   static const int _weeksAhead = 20;
   static const int _notificationsPerWeek = 3;
-  static const int _maxScheduledNotifications =
-      _weeksAhead * _notificationsPerWeek;
+  static const int _maxScheduledNotifications = _weeksAhead * _notificationsPerWeek;
 
   static const String _channelId = 'mindfulness_random_reminders';
   static const String _channelName = 'Promemoria Mi Ascolto';
-  static const String _channelDescription =
-      'Promemoria casuali per prendersi un momento per sé.';
+  static const String _channelDescription = 'Promemoria casuali per prendersi un momento per sé.';
 
   static const List<String> _phrases = [
     'Come mi sento oggi?',
@@ -60,6 +58,15 @@ class MindfulnessNotificationService {
     'Ascolto del giorno',
     'Solo per te',
   ];
+
+  /// Canonical template strings for app-level translation coverage tests.
+  @visibleForTesting
+  static Iterable<String> get localeTemplates => [
+        _channelName,
+        _channelDescription,
+        ..._phrases,
+        ..._titles,
+      ];
 
   Future<void> init() async {
     if (_initialized) return;
@@ -93,7 +100,7 @@ class MindfulnessNotificationService {
     return prefs.getBool(_enabledKey) ?? false;
   }
 
-  Future<bool> enableRandomReminders() async {
+  Future<bool> enableRandomReminders({AppLocale locale = AppLocale.italian}) async {
     await init();
 
     final granted = await requestPermissions();
@@ -105,10 +112,9 @@ class MindfulnessNotificationService {
     final currentTimezone = await _configureLocalTimeZone();
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_enabledKey, true);
+    await scheduleRandomWeeklyNotifications(locale: locale);
     await prefs.setString(_timezoneKey, currentTimezone);
-
-
-    await scheduleRandomWeeklyNotifications();
+    await prefs.setString(_localeKey, locale.code);
 
     return true;
   }
@@ -122,7 +128,7 @@ class MindfulnessNotificationService {
     await cancelRandomReminders();
   }
 
-  Future<void> ensureScheduledIfEnabled() async {
+  Future<void> ensureScheduledIfEnabled({AppLocale locale = AppLocale.italian}) async {
     await init();
 
     final prefs = await SharedPreferences.getInstance();
@@ -135,20 +141,15 @@ class MindfulnessNotificationService {
     final pending = await _notifications.pendingNotificationRequests();
 
     final ownPendingNotifications = pending.where((notification) {
-      return notification.id >= _baseNotificationId &&
-          notification.id < _baseNotificationId + _maxScheduledNotifications;
+      return notification.id >= _baseNotificationId && notification.id < _baseNotificationId + _maxScheduledNotifications;
     }).length;
 
     final timezoneChanged = prefsTimezone != currentTimezone;
-    final pendingNotificationsChanged = ownPendingNotifications < 9;
-
-    if(timezoneChanged || pendingNotificationsChanged){
+    final languageChanged = (prefs.getString(_localeKey) ?? 'it') != locale.code;
+    if (timezoneChanged || languageChanged || ownPendingNotifications < 9) {
+      await scheduleRandomWeeklyNotifications(locale: locale);
       await prefs.setString(_timezoneKey, currentTimezone);
-    }
-
-    if (ownPendingNotifications < 9) {
-      await scheduleRandomWeeklyNotifications();
-      await scheduleRandomWeeklyNotifications();
+      await prefs.setString(_localeKey, locale.code);
     }
   }
 
@@ -158,20 +159,15 @@ class MindfulnessNotificationService {
     if (kIsWeb) return false;
 
     if (Platform.isAndroid) {
-      final androidImplementation = _notifications
-          .resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final androidImplementation = _notifications.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
 
-      final granted =
-      await androidImplementation?.requestNotificationsPermission();
+      final granted = await androidImplementation?.requestNotificationsPermission();
 
       return granted ?? true;
     }
 
     if (Platform.isIOS) {
-      final iosImplementation = _notifications
-          .resolvePlatformSpecificImplementation<
-          IOSFlutterLocalNotificationsPlugin>();
+      final iosImplementation = _notifications.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
 
       final granted = await iosImplementation?.requestPermissions(
         alert: true,
@@ -185,7 +181,7 @@ class MindfulnessNotificationService {
     return false;
   }
 
-  Future<void> scheduleRandomWeeklyNotifications() async {
+  Future<void> scheduleRandomWeeklyNotifications({AppLocale locale = AppLocale.italian}) async {
     await init();
 
     await cancelRandomReminders();
@@ -195,10 +191,10 @@ class MindfulnessNotificationService {
     for (final plan in plans) {
       await _notifications.zonedSchedule(
         id: plan.id,
-        title: plan.title,
-        body: plan.phrase,
+        title: locale.text(plan.title),
+        body: locale.text(plan.phrase),
         scheduledDate: plan.scheduledDate,
-        notificationDetails: _notificationDetails(),
+        notificationDetails: _notificationDetails(locale),
         androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
         payload: 'mindfulness_random_reminder',
       );
@@ -253,8 +249,7 @@ class MindfulnessNotificationService {
     for (int week = 0; week < _weeksAhead; week++) {
       final weekStart = currentWeekStart.add(Duration(days: week * 7));
 
-      final dayOffsets = List<int>.generate(7, (index) => index)
-        ..shuffle(_random);
+      final dayOffsets = List<int>.generate(7, (index) => index)..shuffle(_random);
 
       int addedThisWeek = 0;
 
@@ -339,11 +334,11 @@ class MindfulnessNotificationService {
     );
   }
 
-  NotificationDetails _notificationDetails() {
-    const androidDetails = AndroidNotificationDetails(
+  NotificationDetails _notificationDetails(AppLocale locale) {
+    final androidDetails = AndroidNotificationDetails(
       _channelId,
-      _channelName,
-      channelDescription: _channelDescription,
+      locale.text(_channelName),
+      channelDescription: locale.text(_channelDescription),
       importance: Importance.high,
       priority: Priority.high,
     );
@@ -354,7 +349,7 @@ class MindfulnessNotificationService {
       presentSound: true,
     );
 
-    return const NotificationDetails(
+    return NotificationDetails(
       android: androidDetails,
       iOS: iosDetails,
     );

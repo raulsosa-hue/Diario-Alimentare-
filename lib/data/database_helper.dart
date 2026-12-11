@@ -10,7 +10,7 @@ class DatabaseHelper {
   static final DatabaseHelper instance = DatabaseHelper._();
 
   static const _dbName = 'diario_alimentare.db';
-  static const _dbVersion = 1;
+  static const _dbVersion = 2;
 
   Future<Database>? _dbFuture;
 
@@ -22,7 +22,16 @@ class DatabaseHelper {
     if (kDebugMode) {
       debugPrint('DatabaseHelper — path: $path');
     }
-    return openDatabase(path, version: _dbVersion, onCreate: _onCreate);
+    return openDatabase(path, version: _dbVersion, onCreate: _onCreate, onUpgrade: _onUpgrade);
+  }
+
+  Future<void> _onUpgrade(Database db, int oldVersion, int newVersion) async {
+    if (oldVersion < 2) {
+      for (final table in ['meals', 'exercises']) {
+        await db.execute('ALTER TABLE ' + table + ' ADD COLUMN reception_before TEXT');
+        await db.execute('ALTER TABLE ' + table + ' ADD COLUMN reception_after TEXT');
+      }
+    }
   }
 
   Future<void> _onCreate(Database db, int version) async {
@@ -38,6 +47,7 @@ class DatabaseHelper {
         body_sensations_before     TEXT,
         emotional_intensity_before INTEGER NOT NULL DEFAULT 0,
         emotion_before             TEXT,
+        reception_before          TEXT,
         thought_before             TEXT,
         start_time                 TEXT NOT NULL,
         end_time                   TEXT NOT NULL,
@@ -45,6 +55,7 @@ class DatabaseHelper {
         body_sensations_after      TEXT,
         emotional_intensity_after  INTEGER NOT NULL DEFAULT 0,
         emotion_after              TEXT,
+        reception_after           TEXT,
         thought_after              TEXT
       )
     ''');
@@ -71,11 +82,13 @@ class DatabaseHelper {
         intention                  TEXT,
         emotional_intensity_before INTEGER NOT NULL DEFAULT 0,
         emotion_before             TEXT,
+        reception_before          TEXT,
         thought_before             TEXT,
         outcome                    TEXT,
         body_sensations_after      TEXT,
         emotional_intensity_after  INTEGER NOT NULL DEFAULT 0,
         emotion_after              TEXT,
+        reception_after           TEXT,
         thought_after              TEXT
       )
     ''');
